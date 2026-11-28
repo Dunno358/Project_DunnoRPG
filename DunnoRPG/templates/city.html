@@ -425,7 +425,7 @@
                     name="chosen_character" id="choosing_char_select" aria-label="Postać kupująca"
                     onchange="changeBuyingCharacter()" {% if not characters %}disabled{% endif %}>
                 {% for char in characters %}
-                <option value="{{ char.id }}" data-coins="{{ char.coins|unlocalize }}" data-charisma="{{ char.CHAR|unlocalize }}" data-charisma-mod="{{ char.city_char_mod|unlocalize }}" data-armor-weight-rank="{{ char.city_armor_weight_rank|unlocalize }}">{{ char.name }}</option>
+                <option value="{{ char.id }}" data-character-name="{{ char.name }}" data-coins="{{ char.coins|unlocalize }}" data-charisma="{{ char.CHAR|unlocalize }}" data-charisma-mod="{{ char.city_char_mod|unlocalize }}" data-armor-weight-rank="{{ char.city_armor_weight_rank|unlocalize }}">{{ char.name }} ({{ char.coins|floatformat:"1u" }} 🪙)</option>
                 {% empty %}
                 <option value="">Brak postaci</option>
                 {% endfor %}
@@ -500,7 +500,10 @@
                        type="number" min="1" step="1" value="1" id="Item-amount"
                        oninput="updateBuyPrice()" onchange="normalizeBuyAmount()" required />
             </div>
-            <p class="mb-3">Cena: <output id="buy-price-total" for="Item-amount choosing_char_select" class="h5"></output>&nbsp;<i class="fa-solid fa-coins" role="img" aria-label="monety"></i></p>
+            <p class="mb-3">
+                Cena: <output id="buy-price-total" for="Item-amount choosing_char_select" class="h5"></output>&nbsp;<i class="fa-solid fa-coins" role="img" aria-label="monety"></i>
+                <span class="text-nowrap">(posiadasz <output id="buy-character-balance" for="choosing_char_select"></output>&nbsp;<i class="fa-solid fa-coins" role="img" aria-label="monety"></i>)</span>
+            </p>
             <div class="d-flex justify-content-center gap-2">
                 <button type="button" onclick="closeBuyDialog()" class="btn btn-sm btn-danger">Anuluj</button>
                 <button type="submit" id="confirm-success" class="btn btn-sm btn-success">Kupno</button>
@@ -1498,6 +1501,15 @@
         updateRepairItems()
     }
 
+    function updateCityCharacterCoins(characterId, coins){
+        const character = Array.from(document.getElementById('choosing_char_select').options)
+            .find(option => option.value === String(characterId))
+        if(character){
+            character.dataset.coins = coins
+            character.textContent = `${character.dataset.characterName} (${Number(coins).toFixed(1)} 🪙)`
+        }
+    }
+
     function updateHealingPrices(){
         const medic = document.getElementById('medic')
         if(!medic){ return }
@@ -1525,6 +1537,8 @@
         const amountInput = document.getElementById('Item-amount')
         const select = document.getElementById('choosing_char_select')
         const character = select.selectedOptions[0]
+        const balanceOutput = document.getElementById('buy-character-balance')
+        balanceOutput.textContent = select.value ? Number(character.dataset.coins).toFixed(1) : '--'
         const amount = Number(amountInput.value)
         const availableAmount = Number(item.dataset.availableAmount)
         const valid = Boolean(item.dataset.itemId && select.value && Number.isInteger(amount) && amount >= 1 && amount <= availableAmount)
@@ -1602,9 +1616,7 @@
                 showPurchaseMessage(data.message || data.detail || 'Nie udało się kupić przedmiotu.', false)
                 return
             }
-            const buyingCharacter = Array.from(document.getElementById('choosing_char_select').options)
-                .find(option => option.value === String(purchase.characterId))
-            if(buyingCharacter) buyingCharacter.dataset.coins = data.coins
+            updateCityCharacterCoins(purchase.characterId, data.coins)
             updatePurchasedItem(data)
             updateArmorWeightWarnings()
             document.getElementById('Item').dataset.availableAmount = data.available_amount
@@ -1748,9 +1760,7 @@
             }
             const data = await response.json()
             if(!response.ok){ throw new Error(data.message || 'Nie udało się wyleczyć postaci.') }
-            const character = Array.from(document.getElementById('choosing_char_select').options)
-                .find(option => option.value === String(data.character_id))
-            if(character){ character.dataset.coins = data.coins }
+            updateCityCharacterCoins(data.character_id, data.coins)
             updateArmorWeightWarnings()
             updateBuyPrice()
             button.closest('[data-healing-character]').remove()
@@ -1796,9 +1806,7 @@
             }
             const data = await response.json()
             if(!response.ok){ throw new Error(data.message || 'Nie udało się naprawić przedmiotu.') }
-            const character = Array.from(document.getElementById('choosing_char_select').options)
-                .find(option => option.value === String(data.character_id))
-            if(character){ character.dataset.coins = data.coins }
+            updateCityCharacterCoins(data.character_id, data.coins)
             button.closest('[data-repair-character]').remove()
             updateRepairItems()
             updateArmorWeightWarnings()
