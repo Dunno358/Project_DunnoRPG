@@ -1,6 +1,10 @@
 {% load filters %}
 
-<div name="Effects" data-disadvantages="{{ character|effectDisadvantageCount }}" class="row d-none m-0 p-2 position-absolute rounded container col card-body c-gold border border-warning bg-dark mt-4">
+<div name="Effects" data-disadvantages="{{ character|effectDisadvantageDice|join:',' }}"
+     data-dodge-disadvantages="{{ character|effectDisadvantageDice:True|join:',' }}"
+     data-dodge-disabled="{{ character|dodgeDisabled|yesno:'true,false' }}"
+     data-injured-hands="{{ character|injuredHands|join:',' }}"
+     class="row d-none m-0 p-2 position-absolute rounded container col card-body c-gold border border-warning bg-dark mt-4">
     <p class="text-center fw-bold mb-2">Efekty</p>
     <details class="mb-1">
         <summary class="btn btn-sm btn-primary">Dodaj efekt</summary>

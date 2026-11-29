@@ -6,8 +6,8 @@ from django.utils.text import Truncator
 from DunnoRPG import models
 from DunnoRPG.services.armor import armor_by_durability
 from DunnoRPG.services.character_effects import (
-    READ_BOOKS_EFFECT, active_effects, disadvantage_count, effect_stat_modifier, mobility_cap, mobility_penalty,
-    mobility_percent_modifier,
+    READ_BOOKS_EFFECT, active_effects, disadvantage_dice, dodge_disabled, effect_stat_modifier,
+    injured_hands, mobility_cap, mobility_penalty, mobility_percent_modifier,
 )
 from django.apps import apps
 from django.shortcuts import get_object_or_404
@@ -841,7 +841,9 @@ def getCharacterEffects(character):
     return sorted(active_effects(character), key=lambda effect: is_read_books_effect(effect.name))
 
 
-register.filter('effectDisadvantageCount', disadvantage_count)
+register.filter('effectDisadvantageDice', disadvantage_dice)
+register.filter('dodgeDisabled', dodge_disabled)
+register.filter('injuredHands', injured_hands)
 register.filter('mobilityPercentModifier', mobility_percent_modifier)
 register.filter('mobilityCap', mobility_cap)
 

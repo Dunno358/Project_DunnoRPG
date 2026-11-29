@@ -7,6 +7,8 @@ from .. import models
 
 
 READ_BOOKS_EFFECT = 'Przeczytano książki'
+HAND_INJURIES = {'Left': 'Uszkodzona lewa ręka', 'Right': 'Uszkodzona prawa ręka'}
+LEG_INJURY = 'Uszkodzona noga'
 
 
 def parse_amount(value):
@@ -74,6 +76,35 @@ def effect_actions(effects):
             yield effect, index, action.strip()
 
 
+def injured_hands(character):
+    return {
+        action.removeprefix('disableHand-')
+        for _, _, action in effect_actions(active_effects(character))
+        if action in ('disableHand-Left', 'disableHand-Right')
+    }
+
+
+def injured_leg_count(character):
+    return sum(action == 'injuredLeg' for _, _, action in effect_actions(active_effects(character)))
+
+
+def dodge_disabled(character):
+    return injured_leg_count(character) >= 2
+
+
+def apply_body_hit_injury(character, part):
+    name = None
+    if part == 'hands':
+        unusable = injured_hands(character)
+        name = next((name for hand, name in HAND_INJURIES.items() if hand not in unusable), None)
+    elif part == 'legs' and injured_leg_count(character) < 2:
+        name = LEG_INJURY
+
+    if name:
+        add_active_effect(character.owner, character.name, name, 1000)
+    return name
+
+
 def mobility_penalty(character):
     penalty = 0
     for _, _, action in effect_actions(active_effects(character)):
@@ -84,17 +115,21 @@ def mobility_penalty(character):
 
 
 def mobility_percent_modifier(character):
-    return -sum(
+    modifier = -sum(
         int(match[1]) for _, _, action in effect_actions(active_effects(character))
         if (match := re.fullmatch(r'mobility-([0-9]+)pcM', action, re.IGNORECASE))
     )
+    return modifier - (50 if injured_leg_count(character) == 1 else 0)
 
 
 def mobility_cap(character):
-    return min((
+    caps = [
         int(match[1]) for _, _, action in effect_actions(active_effects(character))
         if (match := re.fullmatch(r'mobility-max([0-9]+)', action, re.IGNORECASE))
-    ), default=None)
+    ]
+    if dodge_disabled(character):
+        caps.append(1)
+    return min(caps, default=None)
 
 
 def effect_stat_modifier(character, field):
@@ -112,8 +147,16 @@ def adrenaline_percent(character):
     ))
 
 
-def disadvantage_count(character):
-    return sum(action == 'disadvantageAll' for _, _, action in effect_actions(active_effects(character)))
+def disadvantage_dice(character, dodge=False):
+    sides = {'disadvantageAll': 6, 'disadvantageAll-K12': 12}
+    dice = [
+        sides[action]
+        for _, _, action in effect_actions(active_effects(character))
+        if action in sides
+    ]
+    if dodge and injured_leg_count(character) == 1:
+        dice.append(6)
+    return dice
 
 
 def round_effects(effects):

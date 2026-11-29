@@ -291,7 +291,7 @@
         </div>
 
 
-        <span id="l-name" class="d-none" data-item-id="{{ leftItem.id }}" data-needed-accuracy="{{ leftWeapon.neededAccuraccy|unlocalize }}" data-dmg-dice="{{ leftWeapon.dmgDice }}" data-alt-attack="{{ leftWeapon.altAttack }}" data-category="{{ leftWeapon.category }}" data-damage-type="{{ leftWeapon.dmg_type }}" data-ap="{{ leftWeapon.AP|unlocalize }}">{{ leftItem.name }}</span>
+        <span id="l-name" class="d-none" data-item-id="{{ leftItem.id }}" data-two-handed="{{ leftWeapon.dualHanded|yesno:'true,false' }}" data-needed-accuracy="{{ leftWeapon.neededAccuraccy|unlocalize }}" data-dmg-dice="{{ leftWeapon.dmgDice }}" data-alt-attack="{{ leftWeapon.altAttack }}" data-category="{{ leftWeapon.category }}" data-damage-type="{{ leftWeapon.dmg_type }}" data-ap="{{ leftWeapon.AP|unlocalize }}">{{ leftItem.name }}</span>
         {% if value.name|handNotAllowed:'left' %}
             <div name='head' class='row mt-2 border border-warning rounded bg-gray m-0 p-0'>
                 <div class="row c-gold me-0 pe-0">
@@ -457,7 +457,7 @@
             <div class="col-4 p-0 m-0"><hr class="bg-danger mt-4"></div>
         </div>
 
-        <span id="r-name" class="d-none" data-item-id="{{ rightItem.id }}" data-needed-accuracy="{{ rightWeapon.neededAccuraccy|unlocalize }}" data-dmg-dice="{{ rightWeapon.dmgDice }}" data-alt-attack="{{ rightWeapon.altAttack }}" data-category="{{ rightWeapon.category }}" data-damage-type="{{ rightWeapon.dmg_type }}" data-ap="{{ rightWeapon.AP|unlocalize }}">{{ rightItem.name }}</span>
+        <span id="r-name" class="d-none" data-item-id="{{ rightItem.id }}" data-two-handed="{{ rightWeapon.dualHanded|yesno:'true,false' }}" data-needed-accuracy="{{ rightWeapon.neededAccuraccy|unlocalize }}" data-dmg-dice="{{ rightWeapon.dmgDice }}" data-alt-attack="{{ rightWeapon.altAttack }}" data-category="{{ rightWeapon.category }}" data-damage-type="{{ rightWeapon.dmg_type }}" data-ap="{{ rightWeapon.AP|unlocalize }}">{{ rightItem.name }}</span>
         {% if value.name|handNotAllowed:'right' %}
             <div name='head' class='row mt-2 border border-warning rounded bg-gray m-0 p-0'>
                 <div class="row c-gold me-0 pe-0">

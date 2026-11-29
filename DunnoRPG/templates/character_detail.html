@@ -1377,9 +1377,22 @@ async function calculateGettingHit(){
             }
         })
 
+        if(data.advantageBalance !== undefined){
+            const balance = String(data.advantageBalance)
+            document.getElementById('dice-input').dataset.advantageBalance = balance
+            const counter = document.getElementById('advantageBalance-val')
+            if(counter){
+                counter.value = balance
+                counter.setAttribute('value', balance)
+                counter.dataset.lastSubmittedValue = balance
+            }
+        }
         updateDamageArmor()
-        showMessage(data.message, data.deadly_wound ? 'error' : 'success')
         show_or_hideById('get-damage')
+        if(data.effects?.length){
+            await refreshCharacterDetailsData()
+        }
+        showMessage(data.message, data.deadly_wound ? 'error' : 'success')
     }
     catch(error){
         showMessage(error.message, 'error')
@@ -1473,7 +1486,7 @@ function getAttackAdvantage(){
     return Math.max(-2, Math.min(2, balance))
 }
 
-function updateAttackAdvantage(){
+function updateAttackAdvantage(dodge = false){
     const used = getAttackAdvantage()
     const row = document.getElementById('advantage-dice-row')
     const input = document.getElementById('advantage-dice')
@@ -1483,24 +1496,29 @@ function updateAttackAdvantage(){
     input.max = sides
     input.value = ''
     document.getElementById('dice-input').dataset.advantageUsed = used
-    renderEffectDisadvantageRolls(document.getElementById('effect-disadvantage-dice'))
+    renderEffectDisadvantageRolls(document.getElementById('effect-disadvantage-dice'), dodge)
 }
 
-function renderEffectDisadvantageRolls(container){
-    const effectCount = Number(document.getElementsByName('Effects')[0]?.dataset.disadvantages || 0)
+function getEffectDisadvantageDice(dodge = false){
+    const effects = document.getElementsByName('Effects')[0]?.dataset
+    const dice = dodge ? effects?.dodgeDisadvantages : effects?.disadvantages
+    return dice ? dice.split(',').map(Number) : []
+}
+
+function renderEffectDisadvantageRolls(container, dodge = false){
     container.replaceChildren()
-    for(let index = 0; index < effectCount; index++){
+    getEffectDisadvantageDice(dodge).forEach((sides, index) => {
         const inputId = `${container.id}-${index}`
         container.insertAdjacentHTML('beforeend', `
             <div class="row m-0 p-2">
-                <div class="col"><label for="${inputId}">[Utrudnienie] K6:</label></div>
+                <div class="col"><label for="${inputId}">[${sides === 12 ? 'Duże Utrudnienie' : 'Utrudnienie'}] K${sides}:</label></div>
                 <div class="col">
-                    <input type="number" name="effect_disadvantage" id="${inputId}" required min="1" max="6"
+                    <input type="number" name="effect_disadvantage" id="${inputId}" required min="1" max="${sides}"
                         class="w-75 text-center border border-warning bg-gray c-gold rounded p-1 ms-4">
                 </div>
             </div>
         `)
-    }
+    })
 }
 
 function appendEffectRoll(container, name, sides, effectName, index){
@@ -1664,9 +1682,20 @@ function hasActionsForWeapon(hand, reload=false){
     return true
 }
 
+function canUseHandItem(hand){
+    const affected = document.getElementsByName('Effects')[0]?.dataset.injuredHands || ''
+    const hands = affected.toLowerCase().split(',')
+    const weapon = document.getElementById(`${hand[0]}-name`)
+    return !affected || (!hands.includes(hand) && weapon?.dataset.twoHanded !== 'true')
+}
+
 async function handleWeaponAction(hand, item_id){
     const button = document.getElementById(`${hand}-attack-btn`)
     if(button.disabled){ return }
+    if(!canUseHandItem(hand)){
+        showMessage('Nie możesz użyć tego wyposażenia z powodu urazu ręki.', 'error')
+        return
+    }
     const reload = button.dataset.needsReload === 'true'
     if(!hasActionsForWeapon(hand, reload)){ return }
     if(!reload){
@@ -1831,7 +1860,7 @@ function showParrySelection(){
     const top = document.getElementById('window-action-text-top')
     const hands = ['left', 'right'].filter(hand => {
         const prefix = hand === 'left' ? 'l' : 'r'
-        return document.getElementById(`${prefix}-name`)?.dataset.itemId && document.getElementById(`${prefix}_stats`)
+        return canUseHandItem(hand) && document.getElementById(`${prefix}-name`)?.dataset.itemId && document.getElementById(`${prefix}_stats`)
     })
     if(!hands.length){ top.textContent = 'Brak broni do parowania.'; return }
     const name = hand => document.getElementById(hand === 'left' ? 'l-name' : 'r-name').textContent.trim()
@@ -1867,9 +1896,8 @@ function gatherParryInfo(hand){
         const stats = document.getElementById(`${prefix}_stats`).textContent.trim()
         top.textContent = stats
         center.replaceChildren()
-        const effectCount = Number(document.getElementsByName('Effects')[0]?.dataset.disadvantages || 0)
         const block = Number(stats.match(/^Blok:\s*(\d+)$/)?.[1])
-        if(effectCount && Number.isFinite(block)){
+        if(getEffectDisadvantageDice().length && Number.isFinite(block)){
             const form = document.createElement('form')
             form.id = 'shield-disadvantage-dice'
             renderEffectDisadvantageRolls(form)
@@ -1978,7 +2006,7 @@ function gatherDodgeInfo(){
     dice.min = 1
     dice.max = 20
     dice.value = ''
-    updateAttackAdvantage()
+    updateAttackAdvantage(true)
     document.getElementById('attack-confirm-btn').onclick = showDodgeResult
     document.getElementById('pop-window').classList.add('d-none')
     modal.classList.remove('d-none')
@@ -2019,7 +2047,7 @@ async function showDodgeResult(){
             }
         }
         if(!response.ok){
-            updateAttackAdvantage()
+            updateAttackAdvantage(true)
             throw new Error(data.error || 'Nie udało się zatwierdzić uniku.')
         }
         document.getElementById('result-div-row1').textContent = 'Unik'
@@ -2704,6 +2732,10 @@ function showMovementAction(baseMove, equippedMountMove = null, cap = Infinity){
 }
 
 function show_result_at_window(action){
+    if(action === 'Dodge' && document.getElementsByName('Effects')[0]?.dataset.dodgeDisabled === 'true'){
+        showMessage('Obie nogi są uszkodzone. Nie możesz wykonać uniku.', 'error')
+        return
+    }
     setActionWindowSelection(false)
     document.getElementById('pop-window').classList.remove('d-none')
 

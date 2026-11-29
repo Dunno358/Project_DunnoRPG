@@ -10,6 +10,7 @@ django-libsass==0.9
 djangorestframework==3.14.0
 idna==3.4
 libsass==0.22.0
+Markdown==3.8.2
 Pygments==2.14.0
 pytz==2023.3
 rcssmin==1.1.1

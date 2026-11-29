@@ -27,6 +27,7 @@ class Character(models.Model):
     fight_damage_taken = models.PositiveIntegerField(default=0)
     fight_damage_dealt = models.PositiveIntegerField(default=0)
     deferred_damage = models.PositiveIntegerField(default=0)
+    deferred_limb_damage = models.PositiveIntegerField(default=0)
     round_mobility_bonus = models.IntegerField(default=0)
     fight_start_hp = models.IntegerField(null=True, blank=True)
     fight_summary = models.JSONField(default=dict, blank=True)

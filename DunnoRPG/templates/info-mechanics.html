@@ -1,0 +1,40 @@
+{% extends 'master.html' %}
+{% load static %}
+
+{% block title %}{% if chapter_title %}{{ chapter_title }} | {% endif %}{{ cover_subtitle }} | {{ page_title }}{% endblock title %}
+
+{% block content %}
+{% include 'top_bar.html' %}
+
+<main class="container py-0">
+    {% if is_cover %}
+        {% include 'dunnorpg/story_page.html' %}
+    {% else %}
+        <article class="mechanics-book mx-auto"
+                 style="--book-paper: url('{% static 'DunnoRPG/img/images/old_page.avif' %}')">
+            {% if chapter_html %}
+                <a href="{% url 'info_mechanics_contents' %}">
+                    <i class="fas fa-arrow-left" aria-hidden="true"></i> Wróć do spisu treści
+                </a>
+            {% else %}
+                <a href="{% url 'info_mechanics' %}">
+                    <i class="fas fa-arrow-left" aria-hidden="true"></i> Wróć na okładkę
+                </a>
+            {% endif %}
+            <h1 class="story-page-heading story-book-title">{{ cover_subtitle }}</h1>
+            {% if chapter_html %}
+                <div class="mechanics-book-content">{{ chapter_html|safe }}</div>
+            {% else %}
+                <nav aria-labelledby="mechanics-contents">
+                    <h2 id="mechanics-contents">Spis treści</h2>
+                    <ul>
+                        {% for entry in contents_entries %}
+                            <li><a href="{% url 'info_mechanics_chapter' entry.id %}">{{ entry.title }}</a></li>
+                        {% endfor %}
+                    </ul>
+                </nav>
+            {% endif %}
+        </article>
+    {% endif %}
+</main>
+{% endblock content %}

@@ -36,6 +36,9 @@ import re
 from urllib.parse import urlencode
 from pathlib import Path
 
+from bs4 import BeautifulSoup
+from markdown import Markdown
+
 from DunnoRPG.serializers import (CharacterSerializer, ItemSerializer,
                                   SkillsDecsSerializer, SkillsSerializer)
 
@@ -46,8 +49,8 @@ from .services.item_effects import apply_item_use_effects, fill_water
 from .services.attack_criticals import resolve_critical
 from .services.armor import armor_by_durability
 from .services.character_effects import (
-    READ_BOOKS_EFFECT, active_effects, add_active_effect, adrenaline_percent, disadvantage_count,
-    effect_stat_modifier, round_effects,
+    READ_BOOKS_EFFECT, active_effects, add_active_effect, adrenaline_percent, apply_body_hit_injury,
+    disadvantage_dice, dodge_disabled, effect_stat_modifier, injured_hands, round_effects,
 )
 
 BOOK_TYPE = 'książka'
@@ -1360,9 +1363,18 @@ class CharacterDetails(DetailView):
 
         return context 
     
-def valid_disadvantage_rolls(request, character):
+def valid_disadvantage_rolls(request, character, dodge=False):
     rolls = request.POST.getlist('effect_disadvantage')
-    return len(rolls) == disadvantage_count(character) and all(roll in ('1', '2', '3', '4', '5', '6') for roll in rolls)
+    dice = disadvantage_dice(character, dodge=dodge)
+    return len(rolls) == len(dice) and all(
+        roll in {str(value) for value in range(1, sides + 1)}
+        for roll, sides in zip(rolls, dice)
+    )
+
+
+def can_use_held_item(character, equipped, description):
+    hands = {'Left', 'Right'} if description.dualHanded else {equipped.hand}
+    return hands.isdisjoint(injured_hands(character))
 
 
 @require_POST
@@ -1372,7 +1384,7 @@ def confirm_parry(request, char_id):
         if not request.user.is_authenticated or (char.owner != request.user.username and not request.user.is_superuser):
             return JsonResponse({'error': 'Brak dostępu do postaci.'}, status=403)
         if not valid_disadvantage_rolls(request, char):
-            return JsonResponse({'error': 'Sprawdź rzuty K6 za utrudnienia i otwórz formularz ponownie.'}, status=409)
+            return JsonResponse({'error': 'Sprawdź rzuty za utrudnienia i otwórz formularz ponownie.'}, status=409)
         try:
             weapon_id = int(request.POST.get('weapon_id', ''))
             used = int(request.POST.get('advantage_used', 0))
@@ -1380,6 +1392,8 @@ def confirm_parry(request, char_id):
             return JsonResponse({'error': 'Nieprawidłowe dane parowania.'}, status=400)
         weapon = get_object_or_404(models.CharItems.objects.select_for_update(), id=weapon_id, character=char.name, hand__in=('Left', 'Right'))
         description = get_object_or_404(models.Items, name=weapon.name)
+        if not can_use_held_item(char, weapon, description):
+            return JsonResponse({'error': 'Nie możesz użyć tego wyposażenia z powodu urazu ręki.'}, status=409)
         if description.category == 'shield' or (description.type or '').lower() == 'shield':
             return JsonResponse({'error': 'Tarcza używa wyłącznie wartości bloku.'}, status=400)
         expected_used = max(-2, min(2, char.advantageBalance))
@@ -1401,8 +1415,10 @@ def confirm_dodge(request, char_id):
         char = get_object_or_404(models.Character.objects.select_for_update(), id=char_id)
         if not request.user.is_authenticated or (char.owner != request.user.username and not request.user.is_superuser):
             return JsonResponse({'error': 'Brak dostępu do postaci.'}, status=403)
-        if not valid_disadvantage_rolls(request, char):
-            return JsonResponse({'error': 'Sprawdź rzuty K6 za utrudnienia i otwórz formularz ponownie.'}, status=409)
+        if dodge_disabled(char):
+            return JsonResponse({'error': 'Obie nogi są uszkodzone. Nie możesz wykonać uniku.'}, status=409)
+        if not valid_disadvantage_rolls(request, char, dodge=True):
+            return JsonResponse({'error': 'Sprawdź rzuty za utrudnienia i otwórz formularz ponownie.'}, status=409)
         try:
             used = int(request.POST.get('advantage_used', 0))
         except (TypeError, ValueError):
@@ -1422,13 +1438,15 @@ def confirm_attack(request, char_id):
         if not request.user.is_authenticated or (char.owner != request.user.username and not request.user.is_superuser):
             return JsonResponse({'error': 'Brak dostępu do postaci.'}, status=403)
         if not valid_disadvantage_rolls(request, char):
-            return JsonResponse({'error': 'Sprawdź rzuty K6 za utrudnienia i otwórz formularz ponownie.'}, status=409)
+            return JsonResponse({'error': 'Sprawdź rzuty za utrudnienia i otwórz formularz ponownie.'}, status=409)
         try:
             weapon_id = int(request.POST.get('weapon_id', ''))
         except (TypeError, ValueError):
             return JsonResponse({'error': 'Nieprawidłowa broń.'}, status=400)
         weapon = get_object_or_404(models.CharItems.objects.select_for_update(), id=weapon_id, character=char.name, hand__in=('Left', 'Right'))
         description = get_object_or_404(models.Items, name=weapon.name)
+        if not can_use_held_item(char, weapon, description):
+            return JsonResponse({'error': 'Nie możesz użyć tego wyposażenia z powodu urazu ręki.'}, status=409)
         if weapon_requires_reload(description) and not weapon.reloaded:
             return JsonResponse({'error': 'Najpierw przeładuj broń.', 'reloaded': False, 'needs_reload': True,
                                  'actionLeft': char.actionLeft}, status=409)
@@ -1510,6 +1528,8 @@ def reload_weapon(request, char_id, item_id):
             character=char.name, hand__in=('Left', 'Right'),
         )
         description = get_object_or_404(models.Items, name=weapon.name)
+        if not can_use_held_item(char, weapon, description):
+            return JsonResponse({'error': 'Nie możesz użyć tego wyposażenia z powodu urazu ręki.'}, status=409)
         if not weapon_requires_reload(description):
             return JsonResponse({'error': 'Ta broń nie wymaga przeładowania.'}, status=400)
         if weapon.reloaded:
@@ -1535,6 +1555,10 @@ class TakeItemDurFromAttack(APIView):
         return Response("OK")
 
 class calculateGettingHit(APIView):
+    @staticmethod
+    def is_direct_limb_hit(parts):
+        return len(parts) == 1 and parts[0] in {'hands', 'legs'}
+
     def _armor_value(self, item):
         if not item:
             return 0
@@ -1580,16 +1604,31 @@ class calculateGettingHit(APIView):
                 char = get_object_or_404(models.Character.objects.select_for_update(), id=kwargs['char_id'])
                 if not request.user.is_authenticated or (char.owner != request.user.username and not request.user.is_superuser):
                     return JsonResponse({'error': 'Brak dostępu do postaci.'}, status=403)
+                hp_before = char.HP
                 deferred = dmg * adrenaline_percent(char) // 100
                 char.deferred_damage += deferred
+                if self.is_direct_limb_hit(parts):
+                    char.deferred_limb_damage += deferred
                 result = self.apply_damage(char, dmg - deferred, parts, barrier, ap_percent, ignore_armor, armor_override)
                 if deferred:
                     result['message'] += f' Adrenalina odroczyła {deferred} obrażeń do końca rundy.'
+                if dmg > 0 and hp_before > 0 and len(parts) == 1 and parts[0] != 'torso':
+                    severe = result['hp_lost'] * 2 >= hp_before
+                    penalty = 2 if parts[0] == 'head' and severe else 1
+                    char.advantageBalance -= penalty
+                    char.save(update_fields=['advantageBalance'])
+                    result['advantageBalance'] = char.advantageBalance
+                    result['message'] += f' Bilans przewag spadł o {penalty}.'
+                    injury = apply_body_hit_injury(char, parts[0]) if severe else None
+                    if injury:
+                        result['effects'] = [injury]
+                        result['message'] += f' {injury}.'
             return JsonResponse(result)
         except Exception as e:
             return JsonResponse({"error": f"Błąd liczenia obrażeń: {e}"}, status=400)
 
-    def apply_damage(self, char, dmg, parts, barrier, ap_percent=0, ignore_armor=False, armor_override=None):
+    def apply_damage(self, char, dmg, parts, barrier, ap_percent=0, ignore_armor=False,
+                     armor_override=None, nonlethal_damage=0):
         valid_parts = {'head', 'torso', 'hands', 'legs'}
         hp_before = char.HP
 
@@ -1618,17 +1657,15 @@ class calculateGettingHit(APIView):
             penetration_by_part[part] = max(dmg_for_armor - armor_value, 0)
 
         armor_damage = max(penetration_by_part.values(), default=0)
-        max_penetration_parts = [
-            part for part, penetration in penetration_by_part.items()
-            if penetration == armor_damage and penetration > 0
-        ]
-        deadly = any(part in {'head', 'torso'} for part in max_penetration_parts) or not max_penetration_parts
         hp_loss = ap_damage + armor_damage
 
         if hp_loss > 0:
-            char.HP -= hp_loss
-            if char.HP <= 0:
-                char.HP = 0 if deadly else 1
+            if self.is_direct_limb_hit(parts):
+                nonlethal_damage = dmg
+            # For pooled damage, apply protection to the potentially lethal portion first.
+            lethal_hp_loss = max(0, hp_loss - nonlethal_damage)
+            minimum_hp = 1 if nonlethal_damage and lethal_hp_loss < hp_before else 0
+            char.HP = max(minimum_hp, hp_before - hp_loss)
 
         updated_armor = {}
         destroyed_count = 0
@@ -1649,12 +1686,14 @@ class calculateGettingHit(APIView):
 
         if char.inFight:
             char.fight_damage_taken += dmg
-        char.save(update_fields=['HP', 'barrier', 'fight_damage_taken', 'deferred_damage'])
+        char.save(update_fields=['HP', 'barrier', 'fight_damage_taken', 'deferred_damage', 'deferred_limb_damage'])
         actual_hp_loss = hp_before - char.HP
         deadly_wound = char.HP == 0
 
         if dmg > 0 and dmg_after_barrier == 0:
             message = "Bariera zablokowała obrażenia."
+        elif actual_hp_loss == 0 and hp_loss > 0 and char.HP == 1:
+            message = "Trafienie zostawia postać z 1 PŻ."
         elif actual_hp_loss == 0:
             message = "Obrażenia nie przebiły pancerza."
         else:
@@ -2685,8 +2724,13 @@ def end_round_infight(request, char_id):
     damage_handler = calculateGettingHit()
     if char.deferred_damage:
         damage = char.deferred_damage
+        limb_damage = char.deferred_limb_damage
         char.deferred_damage = 0
-        damage_handler.apply_damage(char, damage, ('head', 'torso', 'hands', 'legs'), max(0, char.barrier))
+        char.deferred_limb_damage = 0
+        damage_handler.apply_damage(
+            char, damage, ('head', 'torso', 'hands', 'legs'), max(0, char.barrier),
+            nonlethal_damage=limb_damage,
+        )
     for roll, value in zip(rolls, values):
         damage_handler.apply_damage(
             char, value, ('head', 'torso', 'hands', 'legs'),
@@ -4604,6 +4648,73 @@ class InfoStory(TemplateView):
             ]
         else:
             context['page_title'], context['page_paragraphs'] = pages[page - 1]
+        return context
+
+
+class InfoMechanics(TemplateView):
+    template_name = 'info-mechanics.html'
+    book_path = Path(__file__).resolve().parent / 'json_data' / 'mechanics.md'
+
+    @staticmethod
+    def add_mobile_table_labels(chapter):
+        for table in chapter.find_all('table'):
+            headings = table.select(':scope > thead > tr > th')
+            if len(headings) < 3:
+                continue
+
+            table['class'] = [*table.get('class', []), 'mechanics-table-stacked']
+            table['role'] = 'table'
+            for group in table.find_all(['thead', 'tbody'], recursive=False):
+                group['role'] = 'rowgroup'
+            for row in table.select(':scope > thead > tr, :scope > tbody > tr'):
+                row['role'] = 'row'
+            for heading in headings:
+                heading['role'] = 'columnheader'
+            for row in table.select(':scope > tbody > tr'):
+                for cell, heading in zip(row.find_all('td', recursive=False), headings):
+                    cell['role'] = 'cell'
+                    label = chapter.new_tag('span', attrs={
+                        'class': 'mechanics-table-label',
+                        'aria-hidden': 'true',
+                    })
+                    label.string = heading.get_text(' ', strip=True)
+                    cell.insert(0, label)
+
+    def get_context_data(self, contents=False, chapter=None, **kwargs):
+        context = super().get_context_data(**kwargs)
+        markdown = Markdown(
+            extensions=['meta', 'toc', 'tables', 'fenced_code'],
+            extension_configs={'toc': {'toc_depth': '2-2'}},
+        )
+        book_html = markdown.convert(self.book_path.read_text(encoding='utf-8-sig'))
+        context['page_title'] = markdown.Meta['title'][0]
+        context['cover_subtitle'] = markdown.Meta['subtitle'][0]
+        context['is_cover'] = not contents and chapter is None
+        if context['is_cover']:
+            context['next_page_url'] = reverse('info_mechanics_contents')
+            context['next_page_label'] = 'Otwórz spis treści'
+            context['pagination_label'] = 'Nawigacja księgi mechanik'
+            return context
+
+        book = BeautifulSoup(book_html, 'html.parser')
+        if contents:
+            context['contents_entries'] = [
+                {'id': heading['id'], 'title': heading.get_text()}
+                for heading in book.find_all('h2', id=True, recursive=False)
+            ]
+        else:
+            heading = book.find('h2', id=chapter, recursive=False)
+            if heading is None:
+                raise Http404
+            chapter_nodes = [str(heading)]
+            for node in heading.next_siblings:
+                if node.name == 'h2':
+                    break
+                chapter_nodes.append(str(node))
+            chapter_content = BeautifulSoup(''.join(chapter_nodes), 'html.parser')
+            self.add_mobile_table_labels(chapter_content)
+            context['chapter_title'] = heading.get_text()
+            context['chapter_html'] = str(chapter_content)
         return context
 
 
