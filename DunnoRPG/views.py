@@ -1224,8 +1224,10 @@ class CharacterDetails(DetailView):
             description = ammo_descriptions.get(item.name)
             is_ammo = description and (description.category == 'ammo' or (description.type or '').lower() == 'amunicja')
             if is_ammo or any(word in item.name.lower() for word in ('pocisk', 'strzała', 'bełt')):
+                item.attack_ammo_type = (description.ammo_type or '').strip().lower() if description else ''
                 item.attack_dmg_modifier = description.dmgModifier if description else 1
                 item.attack_ap = description.AP if description else 0
+                item.attack_skill = (description.skill or '').strip() if description else ''
                 ammo.append(item)
         race = models.Races.objects.all().filter(name=serializer.data['race']).values()[0]
         mods = models.Mods.objects.all().filter(owner=chosen.owner,character=serializer.data['name']).values()

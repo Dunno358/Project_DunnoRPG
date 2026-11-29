@@ -54,6 +54,24 @@
         color: #000;
     }
 
+    #dice-input {
+        top: 5vh;
+        top: 5dvh;
+        inset-inline: 1vw;
+        width: auto;
+        max-height: calc(95vh - 0.5rem);
+        max-height: calc(95dvh - 0.5rem - env(safe-area-inset-bottom, 0px));
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        z-index: 10;
+    }
+
+    .dice-input-actions {
+        position: sticky;
+        bottom: 0;
+        z-index: 1;
+    }
+
     .fight-summary-backdrop {
         position: fixed;
         inset: 0;
@@ -288,7 +306,7 @@ style="width: 98%; z-index: 20; margin-left: 0.1rem !important; margin-top: -1re
 
 </div>
 
-<div id='dice-input' data-in-fight="{{ chosen_character.0.inFight|yesno:'true,false' }}" data-actions-left="{{ chosen_character.0.actionLeft|unlocalize }}" data-advantage-balance="{{ chosen_character.0.advantageBalance|unlocalize }}" data-dodge-url="{% url 'confirm_dodge' chosen_character.0.id %}" data-parry-url="{% url 'confirm_parry' chosen_character.0.id %}" data-confirm-url="{% url 'confirm_attack' chosen_character.0.id %}" class='d-none h5 position-fixed bg-dark c-gold container-fluid m-0 p-0 border border-primary' style="top: 5vh; max-height: 100vh; overflow: auto; z-index: 10; left: 1vw; width: 99%;">
+<div id='dice-input' data-in-fight="{{ chosen_character.0.inFight|yesno:'true,false' }}" data-actions-left="{{ chosen_character.0.actionLeft|unlocalize }}" data-advantage-balance="{{ chosen_character.0.advantageBalance|unlocalize }}" data-dodge-url="{% url 'confirm_dodge' chosen_character.0.id %}" data-parry-url="{% url 'confirm_parry' chosen_character.0.id %}" data-confirm-url="{% url 'confirm_attack' chosen_character.0.id %}" class='d-none h5 position-fixed bg-dark c-gold container-fluid m-0 p-0 border border-primary'>
 
     <div class='row m-0 p-2'>
         <div class="col text-center h2">
@@ -369,17 +387,27 @@ style="width: 98%; z-index: 20; margin-left: 0.1rem !important; margin-top: -1re
     <div id="ammo-row">
         <div class='row m-0 p-2'>
             <div class="col-4">
-                Amunicja:
+                <label for="chosen-ammo">Amunicja:</label>
             </div>
             <div class="col">
-                <select class="w-100 text-center border border-warning bg-gray c-gold rounded p-1 ms-1" id="chosen-ammo">
+                <select class="w-100 text-center border border-warning bg-gray c-gold rounded p-1 ms-1" id="chosen-ammo" onchange="updateAmmoPreview()">
                     {% for item in ammo %}
-                        <option value='{{ item.id }}' data-dmg-modifier="{{ item.attack_dmg_modifier|unlocalize }}" data-ap="{{ item.attack_ap|unlocalize }}" data-amount="{{ item.amount|unlocalize }}">{{ item.name }} x{{ item.amount|unlocalize }}</option>
+                        <option value='{{ item.id }}' data-ammo-type="{{ item.attack_ammo_type }}" data-dmg-modifier="{{ item.attack_dmg_modifier|unlocalize }}" data-ap="{{ item.attack_ap|unlocalize }}" data-amount="{{ item.amount|unlocalize }}">{{ item.name }} x{{ item.amount|unlocalize }}</option>
                     {% endfor %}
                     <option value='not-needed' data-dmg-modifier="1" data-ap="0">Brak</option>
                 </select>
             </div>
         </div>
+
+        <div id="attack-ammo-preview" class="d-none m-2 px-3 py-2 rounded border border-warning bg-gray" aria-live="polite">
+            <div id="attack-ammo-modifiers" class="small"></div>
+            <div id="attack-ammo-skill" class="mt-1 d-none"></div>
+        </div>
+        {% for item in ammo %}
+            {% if item.attack_skill %}
+                <template id="attack-ammo-skill-{{ item.id }}">{{ item.attack_skill|itemSkillWithLinks }}</template>
+            {% endif %}
+        {% endfor %}
 
         <div class='row m-0 p-2'>
             <div class="col">
@@ -400,7 +428,7 @@ style="width: 98%; z-index: 20; margin-left: 0.1rem !important; margin-top: -1re
         </div>
     </div>
 
-    <div class="row m-0 p-2 pb-3">
+    <div class="dice-input-actions row m-0 p-2 pb-3 bg-dark border-top border-primary">
         <div class="col text-center">
             <button type="button" class="btn btn-danger w-100 font-weight-bold" onclick="show_or_hideById('dice-input')">Wróć</button>
         </div>
@@ -1420,12 +1448,47 @@ function getAttackValues(hand){
     return {damageDice: weapon.dataset.dmgDice, ap: Number(weapon.dataset.ap), neededAccuracy: Number(weapon.dataset.neededAccuracy), range: document.getElementById(`${prefix}-range`).textContent}
 }
 
+const attackAmmoOptions = new Map(Array.from(
+    document.querySelectorAll('#chosen-ammo option[data-ammo-type]'),
+    option => [option.value, option],
+))
+
+function updateAttackAmmoOptions(ammoType){
+    const select = document.getElementById('chosen-ammo')
+    const previous = select.value
+    const noAmmo = select.querySelector('option[value="not-needed"]')
+    const compatible = Array.from(attackAmmoOptions.values()).filter(option => !ammoType || option.dataset.ammoType === ammoType)
+    select.replaceChildren(...compatible, noAmmo)
+    select.value = compatible.some(option => option.value === previous) ? previous : noAmmo.value
+    updateAmmoPreview()
+}
+
+function updateAmmoPreview(){
+    const ammo = document.getElementById('chosen-ammo').selectedOptions[0]
+    const preview = document.getElementById('attack-ammo-preview')
+    const selected = ammo && ammo.value !== 'not-needed'
+    preview.classList.toggle('d-none', !selected)
+    if(!selected){ return }
+
+    const damage = Number(ammo.dataset.dmgModifier).toLocaleString('pl-PL')
+    const ap = formatSignedMod(Number(ammo.dataset.ap))
+    document.getElementById('attack-ammo-modifiers').textContent = `Obrażenia ×${damage} · AP ${ap}%`
+    const skill = document.getElementById('attack-ammo-skill')
+    const template = document.getElementById(`attack-ammo-skill-${ammo.value}`)
+    skill.replaceChildren()
+    skill.classList.toggle('d-none', !template)
+    if(template){
+        skill.append(template.content.cloneNode(true))
+    }
+}
+
 function updateAttackValues(){
     const modal = document.getElementById('dice-input')
     const attack = getAttackValues(modal.dataset.attackHand)
     const weapon = document.getElementById(modal.dataset.attackHand === 'left' ? 'l-name' : 'r-name')
     const alternate = modal.dataset.alternateAttack === 'true'
     document.getElementById('ammo-row').classList.toggle('d-none', !alternate && !['weapon_range', 'weapon_gun'].includes(weapon.dataset.category))
+    updateAttackAmmoOptions(weapon.dataset.ammoType.trim())
     document.getElementById('dice-dmg-label').textContent = `${attack.damageDice}:`
     document.getElementById('dice-input-subtitle').textContent = `Zasięg: ${attack.range}`
     const button = document.getElementById('alternate-attack-btn')
@@ -1810,7 +1873,10 @@ async function showAttackResult(hand, item_id){
                 ammo.dataset.amount = remaining
                 ammo.textContent = ammo.textContent.replace(/x\d+$/, `x${remaining}`)
             }else{
+                attackAmmoOptions.delete(ammo.value)
                 ammo.remove()
+                ammoSelect.value = 'not-needed'
+                updateAmmoPreview()
             }
         }
         const critical = data.critical
