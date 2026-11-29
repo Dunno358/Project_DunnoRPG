@@ -4588,14 +4588,17 @@ class Info(APIView):
         }
         
         return Response(context)
-class InfoStory(TemplateView):
-    template_name = 'info-story.html'
-    book_path = Path(__file__).resolve().parent / 'json_data' / 'book.md'
-
+class InfoBook(TemplateView):
     def get_template_names(self):
         if self.request.GET.get('partial') == '1':
-            return ['dunnorpg/story_page.html']
+            return [self.page_template_name]
         return super().get_template_names()
+
+
+class InfoStory(InfoBook):
+    template_name = 'info-story.html'
+    page_template_name = 'dunnorpg/story_page.html'
+    book_path = Path(__file__).resolve().parent / 'json_data' / 'book.md'
 
     @staticmethod
     def page_url(page):
@@ -4653,8 +4656,9 @@ class InfoStory(TemplateView):
         return context
 
 
-class InfoMechanics(TemplateView):
+class InfoMechanics(InfoBook):
     template_name = 'info-mechanics.html'
+    page_template_name = 'dunnorpg/mechanics_page.html'
     book_path = Path(__file__).resolve().parent / 'json_data' / 'mechanics.md'
 
     @staticmethod
@@ -4691,6 +4695,7 @@ class InfoMechanics(TemplateView):
         book_html = markdown.convert(self.book_path.read_text(encoding='utf-8-sig'))
         context['page_title'] = markdown.Meta['title'][0]
         context['cover_subtitle'] = markdown.Meta['subtitle'][0]
+        context['book_document_title'] = f"{context['cover_subtitle']} | {context['page_title']}"
         context['is_cover'] = not contents and chapter is None
         if context['is_cover']:
             context['next_page_url'] = reverse('info_mechanics_contents')
@@ -4716,6 +4721,7 @@ class InfoMechanics(TemplateView):
             chapter_content = BeautifulSoup(''.join(chapter_nodes), 'html.parser')
             self.add_mobile_table_labels(chapter_content)
             context['chapter_title'] = heading.get_text()
+            context['book_document_title'] = f"{context['chapter_title']} | {context['book_document_title']}"
             context['chapter_html'] = str(chapter_content)
         return context
 

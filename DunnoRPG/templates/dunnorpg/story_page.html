@@ -5,6 +5,7 @@
     {% static 'DunnoRPG/img/images/old_page.avif' as page_background %}
 {% endif %}
 <div class="story-page mx-auto{% if is_cover %} story-cover{% endif %}"
+     data-book-page{% if book_document_title %} data-book-title="{{ book_document_title }}"{% endif %}
      style="background-image: url('{{ page_background }}')">
     {% if is_cover and cover_subtitle %}
         <header class="story-cover-heading">
@@ -27,7 +28,7 @@
                 {% endfor %}
             {% else %}
                 {% for entry in contents_entries %}
-                    <div class="story-contents-entry"><a class="story-contents-link" href="{{ entry.url }}">{{ entry.title }}... str. {{ entry.number }}</a></div>
+                    <div class="story-contents-entry"><a class="story-contents-link" href="{{ entry.url }}" data-book-link>{{ entry.title }}... str. {{ entry.number }}</a></div>
                 {% endfor %}
             {% endif %}
         </div>
@@ -35,7 +36,7 @@
     <nav class="story-pagination d-flex" aria-label="{{ pagination_label|default:'Strony fabuły' }}">
         {% if previous_page_url %}
             <a class="story-page-arrow btn d-inline-flex align-items-center justify-content-center"
-               href="{{ previous_page_url }}" rel="prev" aria-label="Poprzednia strona">
+               href="{{ previous_page_url }}" rel="prev" aria-label="Poprzednia strona" data-book-link>
                 <i class="fas fa-arrow-left" aria-hidden="true"></i>
             </a>
         {% endif %}
@@ -44,7 +45,7 @@
         {% endif %}
         {% if next_page_url %}
             <a class="story-page-arrow btn d-inline-flex align-items-center justify-content-center ms-auto"
-               href="{{ next_page_url }}" rel="next" aria-label="{{ next_page_label|default:'Następna strona' }}">
+               href="{{ next_page_url }}" rel="next" aria-label="{{ next_page_label|default:'Następna strona' }}" data-book-link>
                 <i class="fas fa-arrow-right" aria-hidden="true"></i>
             </a>
         {% endif %}

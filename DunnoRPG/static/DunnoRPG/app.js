@@ -276,17 +276,17 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
-    const storyBook = document.getElementById("story-book");
+    const book = document.querySelector("[data-book-navigation]");
 
-    if (storyBook) {
+    if (book) {
         let swipeStart = null;
-        let storyRequest = null;
+        let pageRequest = null;
 
-        async function openStoryPage(url, {fromHistory = false, focusPage = false} = {}) {
-            storyRequest?.abort();
+        async function openBookPage(url, {fromHistory = false, focusPage = false} = {}) {
+            pageRequest?.abort();
             const request = new AbortController();
-            storyRequest = request;
-            storyBook.setAttribute("aria-busy", "true");
+            pageRequest = request;
+            book.setAttribute("aria-busy", "true");
             const fragmentUrl = new URL(url);
             fragmentUrl.searchParams.set("partial", "1");
 
@@ -299,16 +299,22 @@ document.addEventListener("DOMContentLoaded", () => {
                 if (request.signal.aborted) {
                     return;
                 }
-                const page = new DOMParser().parseFromString(html, "text/html").querySelector(".story-page");
+                const page = new DOMParser().parseFromString(html, "text/html").querySelector("[data-book-page]");
                 if (!page) {
                     throw new Error("Brakuje treści strony księgi.");
                 }
                 if (!fromHistory) {
                     window.history.pushState(null, "", url);
                 }
-                storyBook.replaceChildren(page);
+                book.replaceChildren(page);
+                if (page.hasAttribute("data-book-title")) {
+                    document.title = page.dataset.bookTitle;
+                }
                 if (focusPage) {
-                    storyBook.focus({preventScroll: true});
+                    book.focus({preventScroll: true});
+                }
+                if (!fromHistory && book.hasAttribute("data-book-scroll-top")) {
+                    window.scrollTo(0, 0);
                 }
             } catch (error) {
                 if (!request.signal.aborted) {
@@ -319,37 +325,37 @@ document.addEventListener("DOMContentLoaded", () => {
                     }
                 }
             } finally {
-                if (storyRequest === request) {
-                    storyRequest = null;
-                    storyBook.removeAttribute("aria-busy");
+                if (pageRequest === request) {
+                    pageRequest = null;
+                    book.removeAttribute("aria-busy");
                 }
             }
         }
 
-        storyBook.addEventListener("click", (event) => {
-            const link = event.target.closest(".story-page-arrow, .story-contents-link");
+        book.addEventListener("click", (event) => {
+            const link = event.target.closest("a[data-book-link]");
             if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
                 return;
             }
             event.preventDefault();
-            openStoryPage(link.href, {focusPage: event.detail === 0});
+            openBookPage(link.href, {focusPage: event.detail === 0});
         });
 
         window.addEventListener("popstate", () => {
-            openStoryPage(window.location.href, {fromHistory: true});
+            openBookPage(window.location.href, {fromHistory: true});
         });
 
-        storyBook.addEventListener("pointerdown", (event) => {
-            if (event.pointerType === "touch") {
+        book.addEventListener("pointerdown", (event) => {
+            if (event.pointerType === "touch" && book.hasAttribute("data-book-swipe")) {
                 swipeStart = event.isPrimary ? event : null;
             }
         });
 
-        storyBook.addEventListener("pointercancel", () => {
+        book.addEventListener("pointercancel", () => {
             swipeStart = null;
         });
 
-        storyBook.addEventListener("pointerup", (event) => {
+        book.addEventListener("pointerup", (event) => {
             if (!swipeStart || event.pointerId !== swipeStart.pointerId) {
                 return;
             }
@@ -362,9 +368,9 @@ document.addEventListener("DOMContentLoaded", () => {
                 return;
             }
 
-            const link = storyBook.querySelector(deltaX < 0 ? 'a[rel="next"]' : 'a[rel="prev"]');
+            const link = book.querySelector(deltaX < 0 ? 'a[rel="next"]' : 'a[rel="prev"]');
             if (link) {
-                openStoryPage(link.href);
+                openBookPage(link.href);
             }
         });
     }
