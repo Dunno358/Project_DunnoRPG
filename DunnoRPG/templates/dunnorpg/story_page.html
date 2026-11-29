@@ -9,13 +9,22 @@
     {% if is_cover %}
         <h2 class="story-cover-title m-0">{{ page_title }}</h2>
     {% else %}
-        <div class="story-page-content{% if not page_number %} story-contents{% endif %}">
+        <div class="story-page-content">
+            {% if book_title %}
+                <h1 class="story-page-heading story-book-title">{{ book_title }}</h1>
+            {% endif %}
             {% if page_title %}
                 <h2 class="story-page-heading">{{ page_title }}</h2>
             {% endif %}
-            {% for line in page_content %}
-                <div class="story-page-line">{% if line.url %}<a class="story-contents-link" href="{{ line.url }}">{{ line.text }}</a>{% else %}{{ line.text }}{% endif %}</div>
-            {% endfor %}
+            {% if page_number %}
+                {% for paragraph in page_paragraphs %}
+                    <p class="story-page-paragraph">{{ paragraph }}</p>
+                {% endfor %}
+            {% else %}
+                {% for entry in contents_entries %}
+                    <div class="story-contents-entry"><a class="story-contents-link" href="{{ entry.url }}">{{ entry.title }}... str. {{ entry.number }}</a></div>
+                {% endfor %}
+            {% endif %}
         </div>
     {% endif %}
     <nav class="story-pagination d-flex" aria-label="Strony fabuły">

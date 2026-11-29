@@ -4544,7 +4544,7 @@ class Info(APIView):
         return Response(context)
 class InfoStory(TemplateView):
     template_name = 'info-story.html'
-    book_path = Path(__file__).resolve().parent / 'json_data' / 'book.json'
+    book_path = Path(__file__).resolve().parent / 'json_data' / 'book.md'
 
     def get_template_names(self):
         if self.request.GET.get('partial') == '1':
@@ -4561,11 +4561,24 @@ class InfoStory(TemplateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        with self.book_path.open(encoding='utf-8') as book_file:
-            book = json.load(book_file)
+        book = self.book_path.read_text(encoding='utf-8-sig')
+        front_matter, *sections = re.split(r'^---[ \t]*$', book, flags=re.MULTILINE)
+        cover_heading, _, book_heading = front_matter.strip().partition('\n')
+        book_heading = book_heading.strip()
+        pages = []
+        for section in sections:
+            section = section.strip()
+            if not section:
+                continue
+            title = ''
+            if section.startswith('## '):
+                heading, _, section = section.partition('\n')
+                title = heading.removeprefix('## ').strip()
+            body = section.strip()
+            paragraphs = re.split(r'\n(?:[ \t]*\n)+', body) if body else []
+            pages.append((title, paragraphs))
 
-        pages = book['pages']
-        page_order = [None, *sorted(int(key.removeprefix('page')) for key in pages)]
+        page_order = [None, *range(len(pages) + 1)]
         page = 0 if kwargs.get('contents') else kwargs.get('page') or None
         if page not in page_order:
             raise Http404
@@ -4579,21 +4592,18 @@ class InfoStory(TemplateView):
         context['is_cover'] = page is None
         context['page_number'] = page
         if page is None:
-            context['page_title'] = book['title']
+            context['page_title'] = cover_heading.removeprefix('# ').strip()
+        elif page == 0:
+            context['page_title'] = 'Spis treści'
+            if book_heading.startswith('## '):
+                context['book_title'] = book_heading.removeprefix('## ').strip()
+            context['contents_entries'] = [
+                {'title': title, 'number': number, 'url': self.page_url(number)}
+                for number, (title, _) in enumerate(pages, start=1)
+                if title
+            ]
         else:
-            entry = pages[f'page{page}']
-            context['page_title'] = entry['title']
-            content = []
-            for line in entry['content']:
-                link = None
-                if page == 0:
-                    match = re.search(r'\bstr\.\s*(\d+)\s*$', line, re.IGNORECASE)
-                    if match:
-                        target = int(match[1])
-                        if target > 0 and target in page_order:
-                            link = self.page_url(target)
-                content.append({'text': line, 'url': link})
-            context['page_content'] = content
+            context['page_title'], context['page_paragraphs'] = pages[page - 1]
         return context
 
 
