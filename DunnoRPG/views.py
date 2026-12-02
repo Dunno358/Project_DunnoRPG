@@ -2689,7 +2689,8 @@ def change_char_details(request, **kwargs):
             char.points_left = int(data['points'])
             char.type = (data.get('type') or 'Player').strip() or 'Player'
             char.model_url = data['url']
-            char.size = f"{float(data['size']):g}"
+            char.size = f"{float(str(data['size']).replace(',', '.')):g}"
+            models.Character._meta.get_field('size').clean(char.size, char)
             char.save()
 
         return JsonResponse({"message": "Pomyslnie zmieniono dane", "name": char.name}, status=200)

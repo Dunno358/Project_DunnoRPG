@@ -31,7 +31,7 @@ class Character(models.Model):
     round_mobility_bonus = models.IntegerField(default=0)
     fight_start_hp = models.IntegerField(null=True, blank=True)
     fight_summary = models.JSONField(default=dict, blank=True)
-    size = models.CharField(max_length=2)
+    size = models.CharField(max_length=5)
     HP = models.IntegerField()
     actionLeft = models.FloatField(default=1.0)
     alcohol = models.CharField(max_length=50, default=0)
