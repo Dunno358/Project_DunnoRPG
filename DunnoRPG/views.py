@@ -58,6 +58,12 @@ ADVANCED_BOOK_CATEGORY = 'zaawansowana księga'
 GRIMOIRE_CATEGORY = 'grymuar'
 BOOK_TRADE_LOCKED = 'Sprzedaż i transfer tej książki są zablokowane do zmiany rozdziału [Czytanie].'
 SKILL_REQUIREMENT = re.compile(r'(SIŁ|ZRE|INT|CHAR|CEL|SPO)\s*:?\s*(-?\d+)', re.IGNORECASE)
+INT_EMPOWERMENTS = (
+    ('lekkie', 'K4', '2', '1'),
+    ('średnie', 'K6', 'K4', 'K4'),
+    ('duże', 'K8', 'K6', 'K6'),
+    ('potężne', 'K10', 'K8', 'K8'),
+)
 
 
 def current_reading_book(inventory):
@@ -1248,7 +1254,11 @@ class CharacterDetails(DetailView):
             skill['required_cel'] = skill_description['requiredCel']
             skill['dice'] = skill_description['dice']
             skill['ap'] = skill_description['ap']
-            if skill_description['category'].lower() == 'magical': 
+            skill['is_magical'] = (skill_description['category'] or '').lower() == 'magical'
+            if skill['is_magical']:
+                skill['int_empowerment'] = magical_skill_empowerment(
+                    chosen, skill['level'], skill_description.get(f"reqs{skill['level']}"),
+                )
                 skillsMagical.append(skill)
             elif skill_description['category'].lower() == 'melee': 
                 skillsMelee.append(skill)
@@ -3272,14 +3282,108 @@ def char_wear_item(request, **kwargs):
         item_eq_obj.amount -= 1
         item_eq_obj.save()
     return redirect('character_detail', char.id)
+def magical_skill_empowerment(character, level, requirement_text):
+    if level not in (1, 2, 3, 4):
+        return ''
+
+    requirements = [
+        SKILL_REQUIREMENT.fullmatch(requirement.strip())
+        for requirement in (requirement_text or '').split(';')
+    ]
+    int_minimum = max(
+        (int(match[2]) for match in requirements if match and match[1].upper() == 'INT'),
+        default=None,
+    )
+    if int_minimum is None or character.INT <= int_minimum:
+        return ''
+
+    surplus = character.INT - int_minimum
+    available_tier = 1 if surplus < 3 else 2 if surplus < 5 else 4
+    tier = min(level, available_tier)
+    name, damage, protection, healing = INT_EMPOWERMENTS[tier - 1]
+    movement_unit = 'heks' if tier == 1 else 'heksy'
+    bonuses = ' | '.join((
+        f'+{damage} obrażeń',
+        f'−{tier} do testu obronnego',
+        f'+{protection} Bariery lub ochrony',
+        f'+{healing} PŻ leczenia',
+        f'+{tier} {movement_unit} ruchu lub zasięgu',
+    ))
+    return (
+        f'Umiejętność otrzymuje {name} wzmocnienie z powodu nadwyżki INT. '
+        f'Wybierz jeden bonus: {bonuses}'
+    )
+
+
+def execute_magical_skill(request, character, skill, details):
+    max_uses = getattr(details, f'useslvl{skill.level}', None)
+    limited = max_uses not in (None, 1000)
+    if limited and skill.uses_left <= 0:
+        return JsonResponse({'error': 'Brak dostępnych użyć tej umiejętności.'}, status=400)
+
+    balance = character.advantageBalance
+    expected = max(-2, min(2, balance))
+    try:
+        values = {}
+        if request.POST.get('use_calculator') == 'on':
+            for name in ('damage', 'ap', 'range'):
+                raw = request.POST.get(name, '').strip()
+                if raw:
+                    value = int(raw)
+                    if value < 0 or (name == 'ap' and value > 100):
+                        raise ValueError
+                    values[name] = value
+        use_balance = bool(values) and request.POST.get('use_balance') == 'on'
+        used = int(request.POST.get('advantage_used', 0)) if use_balance else 0
+        if use_balance and used != expected:
+            return JsonResponse({'error': 'Bilans przewag się zmienił. Sprawdź aktualny rzut.',
+                                 'advantageBalance': balance}, status=409)
+        modifier = 0
+        if used:
+            roll = int(request.POST.get('advantage_roll', ''))
+            if not 1 <= roll <= (6 if abs(used) == 1 else 12):
+                raise ValueError
+            modifier = roll if used > 0 else -roll
+    except (TypeError, ValueError):
+        return JsonResponse({'error': 'Sprawdź wpisane wartości i wynik rzutu.'}, status=400)
+
+    if 'damage' in values:
+        values['damage'] = max(0, values['damage'] + modifier)
+    if used:
+        character.advantageBalance -= used
+        character.save(update_fields=['advantageBalance'])
+    if limited:
+        skill.uses_left -= 1
+        skill.save(update_fields=['uses_left'])
+
+    return JsonResponse({
+        'message': f'Użyto {skill.skill} lvl. {skill.level}.',
+        'uses_left': skill.uses_left, 'skill_id': skill.pk, 'limited': limited,
+        'advantageBalance': character.advantageBalance, 'modifier': modifier, 'values': values,
+    })
+
+
+@transaction.atomic
 def char_use_skill(request, **kwargs):
-    char = get_object_or_404(models.Character, id=kwargs['char_id'])
-    skill = get_object_or_404(models.Skills, id=kwargs['skill_id'])
+    char = get_object_or_404(models.Character.objects.select_for_update(), id=kwargs['char_id'])
+    if not request.user.is_authenticated or (char.owner != request.user.username and not request.user.is_superuser):
+        return JsonResponse({'error': 'Brak dostępu do postaci.'}, status=403)
+    skill = get_object_or_404(
+        models.Skills.objects.select_for_update(), id=kwargs['skill_id'], owner=char.owner, character=char.name,
+    )
+    details = models.Skills_Decs.objects.filter(name=skill.skill).order_by('category', 'pk').first()
+    category = details.category if details else skill.category
+    magical = (category or '').strip().casefold() == 'magical'
+    if request.method == 'POST':
+        if not magical or details is None:
+            return JsonResponse({'error': 'Ten formularz obsługuje umiejętności magiczne.'}, status=400)
+        return execute_magical_skill(request, char, skill, details)
 
     if skill.uses_left != 0:
         skill.uses_left -= 1
-        skill.save()
-        messages.warning(request, f'Used {skill.skill}.')
+        skill.save(update_fields=['uses_left'])
+        message = f'Użyto {skill.skill} lvl. {skill.level}.' if magical else f'Used {skill.skill}.'
+        messages.warning(request, message)
     else:
         messages.error(request, f'No uses left for {skill.skill}.')
     return redirect('character_detail', char.id)

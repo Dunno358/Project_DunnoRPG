@@ -1,6 +1,6 @@
 {% load filters %}
 
-<div class='w-100 bg-gray bg-gradient border border-warning rounded m-0 p-2 mt-2 mb-1'>
+<div class='w-100 bg-gray bg-gradient border border-warning rounded m-0 p-2 mt-2 mb-1' data-skill-card>
     <div class="row m-0 p-0 align-items-center">
         <div class="col m-0 p-0 h5 text-center">
             <a class='c-gold fst-italic text-decoration-none' href='#' onclick="showIframe('/dunnorpg/skills/{{ skill.original_id }}'); return false;">
@@ -16,7 +16,7 @@
     <hr class="border-warning m-0 mt-1 mb-1">
 
     <div class="row m-0 p-0 mt-1">
-        <div class="col m-0 p-0 text-center text-white-50">
+        <div class="col m-0 p-0 text-center text-white-50" data-skill-level-description>
             {{ skill.level_desc|itemSkillWithLinks }}
         </div>
     </div>
@@ -44,7 +44,12 @@
             {% endif %}
         </div>
         <div class="col-3 m-0 p-0 text-center border-start border-warning">
-            {% if skill.max_uses != None %}
+            {% if skill.is_magical %}
+                <button type="button" class="btn btn-sm w-75 fw-bold {% if skill.max_uses == None or skill.uses_left > 0 %}btn-success{% else %}btn-danger{% endif %}"
+                        data-skill-use-button data-skill-name="{{ skill.skill }}" data-skill-level="{{ skill.level }}"
+                        data-int-empowerment="{{ skill.int_empowerment }}" data-use-url="use-skill/{{ skill.id }}"
+                        onclick="openMagicSkill(this)">Użyj</button>
+            {% elif skill.max_uses != None %}
                 <a data-skill-use-button class='btn btn-sm w-75 fw-bold {% if skill.uses_left > 0 %}btn-success{% else %}btn-danger{% endif %}' style="color: #c6ffce;" href='use-skill/{{ skill.id }}'>Użyj</a>
             {% endif %}
         </div>

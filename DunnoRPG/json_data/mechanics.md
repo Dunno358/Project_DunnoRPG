@@ -31,6 +31,36 @@ Poruszanie się zużywa wyłącznie dostępny ruch. Możesz go wykorzystać w sw
 
 **Przykład.** Zaczynasz turę z 1 akcją. Atak mieczem jednoręcznym i użycie przedmiotu kosztują po 0,5 akcji, więc wydajesz całą pulę. Nadal możesz wykorzystać pozostały ruch, dopóki trwa Twoja tura.
 
+## Umiejętności
+
+W katalogu znajdziesz kategorie **Magia**, **Zwarcie**, **Dystansowe**, **Zwinność**, **Edukacja**, **Natura**, **Ekwipunek** i **Inne**.
+
+Część umiejętności jest uniwersalna, a pozostałe są dostępne dla określonych klas. W edycji postaci sprawdzisz, których umiejętności Twoja klasa może się nauczyć za punkty umiejętności. Dodatkowe zasady magii znajdziesz w rozdziale [Nadwyżka INT](../nadwyzka-int/).
+
+### Użycia w walce
+
+Umiejętności z limitem mają określoną liczbę użyć na walkę. W trakcie walki użycia zwykle się nie odnawiają. Jeśli opis umiejętności przewiduje wyjątek, stosuj jego zasady.
+
+Po kliknięciu **Zakończ walkę** aplikacja przywraca pełną pulę użyć wszystkich umiejętności z limitem, zarówno magicznych, jak i pozostałych. Liczba użyć odnawia się do wartości przewidzianej dla aktualnego poziomu danej umiejętności.
+
+### Koszt akcji
+
+Przycisk **Użyj** rozlicza licznik użyć. Jeśli umiejętność ma koszt akcji, odejmij go ręcznie od puli **Akcji** na karcie postaci. Przykładowo umiejętność za pół akcji zmniejsza pulę o **0,5**.
+
+## Broń
+
+### Wytrzymałość a obrażenia
+
+Im bardziej zużyta broń, tym mniej obrażeń zadaje. Aplikacja oblicza obrażenia ataku, następnie mnoży wynik przez aktualny procent Wytrzymałości broni i zaokrągla w dół.
+
+**Przykład.** Jeśli atak daje 12 obrażeń przed uwzględnieniem Wytrzymałości, broń w stanie **75%** zada **9 obrażeń**.
+
+### Poziom broni
+
+Broń dzieli się na tiery **T1–T6**. W obrębie podobnych broni wyższy tier zwykle oznacza większe obrażenia, wyższą wagę i wyższą cenę. Dokładne wartości sprawdzisz na karcie przedmiotu.
+
+Koszt naprawy zależy od ceny broni i stopnia jej zużycia. Przy takim samym procentowym zużyciu droższa broń ma wyższy bazowy koszt naprawy.
+
 ## Ataki w części ciała
 
 Wybierz cel ataku w aplikacji. Miejsce trafienia zmienia **wymagany wynik rzutu na Celność (CEL)** i określa, który element pancerza chroni trafioną postać.
@@ -65,6 +95,14 @@ Urazy rąk i nóg trwają do usunięcia odpowiedniego efektu z karty postaci.
 Wybierz **Całe ciało** przy przyjmowaniu obrażeń, które obejmują całą postać, np. od wybuchu, ataku ogniem lub upadku z wysokości.
 
 Aplikacja bierze średnią z pancerza hełmu, napierśnika, rękawic i butów, a wynik zaokrągla w górę. Puste miejsce liczy się jako **0 pancerza**. Obrażenia rozliczasz raz, a jeśli atak uwzględnia pancerz, trafienie może zmniejszyć wytrzymałość wszystkich założonych elementów. Obrażenia całego ciała mogą sprowadzić postać do **0 PŻ**.
+
+## Overwatch
+
+Jeśli przeciwnik **zaczyna ruch w zasięgu Twojego ataku w zwarciu** i przechodzi na inny heks, możesz go zaatakować w ramach Overwatcha. Liczy się pole, z którego rusza, także gdy kończy ruch poza Twoim zasięgiem. Możesz wykonać **jeden Overwatch na rundę**.
+
+Niektóre umiejętności pozwalają się przemieścić bez wywołania Overwatcha. Przykładami są **Zryw**, **Szybki Ruch** i **Bardzo Szybki Ruch**.
+
+Przycisk **Overwatch** na karcie postaci pokazuje zasięg dla każdej ręki. Ruch przeciwnika i limit jednego Overwatcha na rundę śledzicie przy stole.
 
 ## Krytyki
 
@@ -218,6 +256,83 @@ Jeśli postać ma szansę zauważyć atak, rzuć **K20 i dodaj Spostrzegawczoś�
 ### Ograniczona widoczność i trudny teren
 
 Dym lub mgła mogą dać **Utrudnienie do rzutu na CEL**. Błoto, woda i inne trudne podłoże mogą ograniczyć **Mobilność** postaci. Zasady korzystania z przeszkód znajdziesz w rozdziale [Rozmiar](../rozmiar/).
+
+## Poziomy i doświadczenie
+
+### Zdobywanie doświadczenia
+
+Postać zdobywa doświadczenie (EXP) za wykonywanie zadań, pokonywanie przeciwników i wydarzenia losowe. Najwięcej EXP dają zwykle zadania. Nagroda za pokonanie przeciwnika jest zazwyczaj mniejsza i przypada postaci, która zadała ostatni cios.
+
+### Dodawanie EXP w aplikacji
+
+Na karcie postaci lub w jej edycji kliknij **Exp+**, wpisz liczbę punktów i wybierz **Dodaj**. W sekcji **Dodaj też do** możesz zaznaczyć karty swoich zwierząt, np. formy ze zmiennokształtności. Każda zaznaczona karta otrzyma tę samą liczbę EXP.
+
+Nagroda zdobyta przez postać zwykle trafia też na pozostałe karty jej gracza. Jeśli zdobywasz EXP w formie zwierzęcej, wpisz je tylko na karcie tej formy.
+
+### Awans na kolejny poziom
+
+Każde **100 EXP** daje **1 poziom** i **1 punkt umiejętności**. Nadwyżka EXP przechodzi na kolejny poziom. Punkty wydajesz w edycji postaci na dostępne umiejętności lub na podnoszenie statystyk.
+
+Za każdy zdobyty poziom aplikacja obniża **Nawodnienie i Nasycenie o 20 punktów procentowych**. Karty zwierząt są z tego zwolnione. Na poziomach 5, 10, 15 i kolejnych wielokrotnościach 5 rosną też [Punkty życia](../punkty-zycia/).
+
+## Książki
+
+Książka uczy umiejętności na wskazanym poziomie. Żeby później rozwinąć ją za punkty umiejętności, musisz mieć do niej dostęp w edycji postaci.
+
+### Rodzaje książek
+
+| Rodzaj | Kto może przeczytać |
+| --- | --- |
+| **Podręcznik** | Każda postać, która spełnia wymagania poznawanego poziomu umiejętności. |
+| **Zaawansowana Księga** | Postać, która ma dostęp do wszystkich umiejętności z księgi w edycji postaci. Liczą się umiejętności uniwersalne i te dostępne dla jej klasy. |
+| **Grymuar** | Postać z klasy należącej do kategorii **Magiczne**. Rozwój poznanej umiejętności za punkty dalej wymaga dostępu do niej w edycji postaci. |
+
+Przy lekturze wciąż obowiązują wymagania poznawanego poziomu, np. minimalna wartość statystyki. Jeśli książka uczy poziomu 2 lub wyższego, postać musi już znać poprzedni poziom tej samej umiejętności. Możesz więc poznać **Kulę Ognia na poziomie 1** z jednej książki, a w późniejszym rozdziale sięgnąć po książkę uczącą **poziomu 2**, o ile spełniasz wymagania obu lektur.
+
+### Czytanie i handel
+
+W ekwipunku wybierz **Przeczytaj**. Aplikacja od razu dopisze poznaną umiejętność, a egzemplarz zostanie w ekwipunku ze statusem **W trakcie czytania**.
+
+Każda postać może przeczytać **jedną książkę na rozdział kampanii**. W trakcie czytania dany egzemplarz jest zablokowany do sprzedaży i przekazania. Gdy w aplikacji zmieni się rozdział kampanii, książka znów jest dostępna do handlu i możesz rozpocząć następną lekturę.
+
+## Nadwyżka INT
+
+Gdy używasz umiejętności magicznej, odejmij od bazowej Inteligencji (INT) postaci minimum INT wymagane na używanym poziomie umiejętności. Dodatnia różnica to **Nadwyżka INT**. Po kliknięciu **Użyj** aplikacja pokazuje opis bieżącego poziomu i podpowiada bonusy, jeśli postać przewyższa wpisane wymaganie INT.
+
+W formularzu możesz wpisać obrażenia, AP i zasięg. Jeśli wpiszesz przynajmniej jeden parametr, możesz użyć bilansu przewag. Przy wpisanych obrażeniach aplikacja uwzględni w nich wynik K6 lub K12. Bez parametrów **Wykonaj** zużywa użycie i pokazuje krótkie powiadomienie. Wzmocnienie z Nadwyżki INT wybierasz i rozliczasz przy stole.
+
+### Siła wzmocnienia
+
+| Nadwyżka INT | Wzmocnienie przed uwzględnieniem limitu poziomu |
+| --- | --- |
+| 0 | Brak |
+| 1–2 | Lekkie |
+| 3–4 | Średnie |
+| 5 lub więcej | Duże, a na poziomie 4 **Potężne** |
+
+Poziom umiejętności ogranicza siłę wzmocnienia. Na **poziomie 1** maksimum to Lekkie, na **poziomie 2** Średnie, na **poziomie 3** Duże, a na **poziomie 4** Potężne.
+
+### Co wzmacnia zaklęcie?
+
+Zastosuj jeden bonus pasujący do głównego efektu zaklęcia. Poniższe wartości odpowiadają kolejno wzmocnieniu **Lekkiemu, Średniemu, Dużemu i Potężnemu**.
+
+| Główny efekt zaklęcia | Lekkie | Średnie | Duże | Potężne |
+| --- | --- | --- | --- | --- |
+| Obrażenia | +K4 | +K6 | +K8 | +K10 |
+| Kontrola, klątwa lub iluzja | −1 do obrony | −2 do obrony | −3 do obrony | −4 do obrony |
+| Bariera lub ochrona | +2 | +K4 | +K6 | +K8 |
+| Leczenie | +1 PŻ | +K4 PŻ | +K6 PŻ | +K8 PŻ |
+| Ruch lub zasięg | +1 heks | +2 heksy | +3 heksy | +4 heksy |
+
+Przy czarach kontroli, klątwach i iluzjach możesz zastosować karę do testu obronnego albo podnieść próg sukcesu obrony o tę samą wartość. Jeśli obrona normalnie udaje się od **11**, Średnie wzmocnienie podnosi próg do **13**.
+
+Bonus do leczenia dolicz raz na użycie umiejętności. Przy czarze użytkowym bez efektu z tabeli dobierz wzmocnienie do jego działania, np. dłuższy czas trwania albo premię do testu. To rozwiązanie zastępuje bonus z tabeli.
+
+### Przykłady obrażeń
+
+- **Poziom 1.** Postać ma INT 5, a czar wymaga INT 2. Nadwyżka 3 pozwala na Średnie wzmocnienie, ale limit poziomu obniża je do Lekkiego. Obrażenia wynoszą **K8 + K4**.
+- **Poziom 3.** Postać ma INT 9, a czar wymaga INT 5. Nadwyżka 4 daje Średnie wzmocnienie. Obrażenia wynoszą **2K8 + K6**.
+- **Poziom 4.** Postać ma INT 12, a czar wymaga INT 7. Nadwyżka 5 daje Potężne wzmocnienie. Obrażenia wynoszą **2K10 + K10**.
 
 ## Punkty życia
 
