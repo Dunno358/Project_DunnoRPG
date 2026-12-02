@@ -5,6 +5,9 @@
 {% block content %}
 {% include 'top_bar.html' %}
 {% include 'dunnorpg/messages.html' %}
+<div class="container" role="status">
+    <p id="inventory-transfer-message" class="alert alert-success text-center d-none"></p>
+</div>
 
 <!-- Select2 CSS -->
 <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
@@ -320,11 +323,13 @@
 
     <div class='inventory-summary mt-2 px-2'>
         <h1 class='inventory-weight c-gold text-center' style='-webkit-text-stroke: 1px black;'>
-            Udźwig: {{ current_weight }}/{{ max_weight }}kg
+            Udźwig: <span id="inventory-weight">{{ current_weight }}/{{ max_weight }}kg</span>
         </h1>
+        {% if can_transfer %}
         <button class="inventory-transfer-button btn btn-primary p-2" onclick="document.getElementById('give-item-main').classList.remove('d-none')">
-            Transfer
+            Przekaż do innego gracza
         </button>
+        {% endif %}
     </div>
 </div>
 
@@ -394,54 +399,56 @@
     </div>
 </div>
 
-<div id='give-item-main' class='give-item-modal d-none position-fixed container bg-dark c-gold rounded border border-warning'>
+{% if can_transfer %}
+<form id="give-item-main" method="post" action="{% url 'give_item' character.id %}"
+      class="give-item-modal d-none position-fixed container bg-dark c-gold rounded border border-warning">
+    {% csrf_token %}
     <div class='row'>
         <div class="col-2"></div>
         <div class='give-item-title col text-center mt-3 h4'>Przekaż przedmiot</div>
-        <button class='btn btn-danger col-2' onclick="this.parentNode.parentNode.classList.add('d-none')">X</button>
+        <button type="button" class='btn btn-danger col-2' onclick="this.form.classList.add('d-none')">X</button>
       </div>
 
     <div class="give-item-form-row row m-2 mt-4">
         <div class="col text-center">
-            <select id="give-item-id" class="give-item-select text-center p-1 rounded bg-dark text-warning border border-warning">
-                <option value="0">
-                    Monety ({{ character.coins|floatformat:"-1" }})
-                </option>
-                {% for item in transfer_items %}
-                    <option value="{{ item.transfer_id }}">
-                        [{{ item.weight }}kg] {{ item.name }} x{{ item.amount }} ({{ item.durability }}){% if item.equipped %} [Założone]{% endif %}
-                    </option>
-                {% endfor %}
+            <select id="give-item-id" name="item_id" aria-label="Przedmiot lub monety"
+                    class="give-item-select text-center p-1 rounded bg-dark text-warning border border-warning">
+                {% include 'dunnorpg/inventory_transfer_options.html' %}
             </select>
         </div>
     </div>
 
     <div class="give-item-form-row row m-2 mt-4">
         <div class="col text-center">
-            Ilość: <input type="number" step="any" id="give-item-amount" value="1" class="text-center p-1 rounded bg-dark text-warning border border-warning" />
+            <label>Ilość: <input type="number" step="any" name="amount" value="1" required
+                                 class="text-center p-1 rounded bg-dark text-warning border border-warning" /></label>
         </div>
     </div>
 
     <div class="give-item-form-row row m-2 mt-4">
         <div class="col text-center">
-            Do: <select id="give-character-id" class="text-center p-1 rounded bg-dark text-warning border border-warning">
+            <label>Do: <select name="to_char" required class="text-center p-1 rounded bg-dark text-warning border border-warning">
                 {% for character in characters %}
                     <option value="{{ character.id }}">
                         {{ character.name }}
                     </option>
+                {% empty %}
+                    <option value="">Brak odbiorców</option>
                 {% endfor %}
-            </select>
+            </select></label>
         </div>
     </div>
 
+    <p id="inventory-transfer-error" role="alert" class="alert alert-danger mx-2 mt-3 d-none"></p>
     <div class="give-item-form-row row m-2">
         <div class="col text-center">
-            <button class="btn-lg btn-primary h4 mt-4" onclick="giveItem()">
+            <button type="submit" class="btn-lg btn-primary h4 mt-4">
                 Przekaż
             </button>
         </div>
     </div>
-</div>
+</form>
+{% endif %}
 
 <div id='sell-item-main' class='d-none position-fixed container bg-dark c-gold rounded border border-warning' style="left: 10%; width: 80%; bottom: 20%;">
     <div class='row'>
@@ -539,196 +546,7 @@
     <iframe id="items-item-iframe" src="about:blank" class="border border-warning bg-dark" title="Podgląd przedmiotu"></iframe>
 </dialog>
 
-<div id='Broń' class='container d-none'>
-    {% for item in items_singlehand %}
-        <div class='item-list-entry weapon-list-entry' data-rarity='{{ item.rarity }}' data-search-text="{{ item.name }} {{ item.desc|default_if_none:'' }}" data-category='{{ item.category|default_if_none:""|lower }}' data-weapon-type='{{ item.type|default_if_none:""|lower }}' data-dual-handed='{{ item.dualHanded }}'>
-            <div class='row bg-dark bg-opacity-75 rounded m-2 p-2'>
-                {% if view.kwargs.char_id != 0 %}
-                    <button class='col-2 text-center text-white bg-danger p-2 m-1 rounded' onclick="deleteConfirmation('{{ item.name }}', {{ view.kwargs.char_id }}, '{{ item.delete_id }}')">X</button>
-                {% endif %}
-                
-                <a class='col text-center c-gold bg-dark p-2 rounded border border-primary' href='{{ item.id }}{% if item.eq_id %}?ref=eq;{{ item.eq_id }}{% elif item.char_item_id %}?ref=char;{{ item.char_item_id }}{% endif %}'>
-                    <span class="{{ item.rarity }}">{% if item.equipped %}<span class="text-info">[Założone]</span> {% endif %}{{ item.name }}</span>
-                </a>
-            </div>
-        </div>
-    {% endfor %}
-
-    {% for item in items_twohand %}
-    <div class='item-list-entry weapon-list-entry' data-rarity='{{ item.rarity }}' data-search-text="{{ item.name }} {{ item.desc|default_if_none:'' }}" data-category='{{ item.category|default_if_none:""|lower }}' data-weapon-type='{{ item.type|default_if_none:""|lower }}' data-dual-handed='{{ item.dualHanded }}'>
-        <div class='row bg-dark bg-opacity-75 rounded m-2 p-2'>
-            {% if view.kwargs.char_id != 0 %}
-                <button class='col-2 text-center text-white bg-danger p-2 m-1 rounded' onclick="deleteConfirmation('{{ item.name }}', {{ view.kwargs.char_id }}, '{{ item.delete_id }}')">X</button>
-            {% endif %}
-            
-            <a class='col text-center c-gold bg-dark p-2 rounded border border-primary' href='{{ item.id }}{% if item.eq_id %}?ref=eq;{{ item.eq_id }}{% elif item.char_item_id %}?ref=char;{{ item.char_item_id }}{% endif %}'>
-                <span class="{{ item.rarity }}">{% if item.equipped %}<span class="text-info">[Założone]</span> {% endif %}{{ item.name }}</span>
-            </a>
-        </div>
-    </div>
-    {% endfor %}
-    {% for item in items_gunpowder %}
-        <div class='item-list-entry weapon-list-entry' data-rarity='{{ item.rarity }}' data-search-text="{{ item.name }} {{ item.desc|default_if_none:'' }}" data-category='{{ item.category|default_if_none:""|lower }}' data-weapon-type='{{ item.type|default_if_none:""|lower }}' data-dual-handed='{{ item.dualHanded }}'>
-            <div class='row bg-dark bg-opacity-75 rounded m-2 p-2'>
-                {% if view.kwargs.char_id != 0 %}
-                    <button class='col-2 text-center text-white bg-danger p-2 m-1 rounded' onclick="deleteConfirmation('{{ item.name }}', {{ view.kwargs.char_id }}, '{{ item.delete_id }}')">X</button>
-                {% endif %}
-
-                <a class='col text-center c-gold bg-dark p-2 rounded border border-primary' href='{{ item.id }}{% if item.eq_id %}?ref=eq;{{ item.eq_id }}{% elif item.char_item_id %}?ref=char;{{ item.char_item_id }}{% endif %}'>
-                    <span class="{{ item.rarity }}">{% if item.equipped %}<span class="text-info">[Założone]</span> {% endif %}{{ item.name }}</span>
-                </a>
-            </div>
-        </div>
-    {% endfor %}
-</div>
-
-<div id='Hełmy' class='container d-none'>
-    {% for item in items_helmet %}
-    <div class='item-list-entry' data-rarity='{{ item.rarity }}' data-search-text="{{ item.name }} {{ item.desc|default_if_none:'' }}">
-        <div class='row bg-dark bg-opacity-75 rounded m-2 p-2'>
-            {% if view.kwargs.char_id != 0 %}
-                <button class='col-2 text-center text-white bg-danger p-2 m-1 rounded' onclick="deleteConfirmation('{{ item.name }}', {{ view.kwargs.char_id }}, '{{ item.delete_id }}')">X</button>
-            {% endif %}
-            
-            <a class='col text-center c-gold bg-dark p-2 rounded border border-primary' href='{{ item.id }}{% if item.eq_id %}?ref=eq;{{ item.eq_id }}{% elif item.char_item_id %}?ref=char;{{ item.char_item_id }}{% endif %}'>
-                <span class="{{ item.rarity }}">{% if item.equipped %}<span class="text-info">[Założone]</span> {% endif %}{{ item.name }}</span>
-            </a>
-        </div>
-    </div>
-    {% endfor %}
-</div>
-
-<div id='Napierśniki' class='container d-none'>
-    {% for item in items_torso %}
-    <div class='item-list-entry' data-rarity='{{ item.rarity }}' data-search-text="{{ item.name }} {{ item.desc|default_if_none:'' }}">
-        <div class='row bg-dark bg-opacity-75 rounded m-2 p-2'>
-            {% if view.kwargs.char_id != 0 %}
-                <button class='col-2 text-center text-white bg-danger p-2 m-1 rounded' onclick="deleteConfirmation('{{ item.name }}', {{ view.kwargs.char_id }}, '{{ item.delete_id }}')">X</button>
-            {% endif %}
-            
-            <a class='col text-center c-gold bg-dark p-2 rounded border border-primary' href='{{ item.id }}{% if item.eq_id %}?ref=eq;{{ item.eq_id }}{% elif item.char_item_id %}?ref=char;{{ item.char_item_id }}{% endif %}'>
-                <span class="{{ item.rarity }}">{% if item.equipped %}<span class="text-info">[Założone]</span> {% endif %}{{ item.name }}</span>
-            </a>
-        </div>
-    </div>
-    {% endfor %}
-</div>
-
-<div id='Buty' class='container d-none'>
-    {% for item in items_boots %}
-    <div class='item-list-entry' data-rarity='{{ item.rarity }}' data-search-text="{{ item.name }} {{ item.desc|default_if_none:'' }}">
-        <div class='row bg-dark bg-opacity-75 rounded m-2 p-2'>
-            {% if view.kwargs.char_id != 0 %}
-                <button class='col-2 text-center text-white bg-danger p-2 m-1 rounded' onclick="deleteConfirmation('{{ item.name }}', {{ view.kwargs.char_id }}, '{{ item.delete_id }}')">X</button>
-            {% endif %}
-            
-            <a class='col text-center c-gold bg-dark p-2 rounded border border-primary' href='{{ item.id }}{% if item.eq_id %}?ref=eq;{{ item.eq_id }}{% elif item.char_item_id %}?ref=char;{{ item.char_item_id }}{% endif %}'>
-                <span class="{{ item.rarity }}">{% if item.equipped %}<span class="text-info">[Założone]</span> {% endif %}{{ item.name }}</span>
-            </a>
-        </div>
-    </div>
-    {% endfor %}
-</div>
-
-<div id='Rękawice' class='container d-none'>
-    {% for item in items_gloves %}
-    <div class='item-list-entry' data-rarity='{{ item.rarity }}' data-search-text="{{ item.name }} {{ item.desc|default_if_none:'' }}">
-        <div class='row bg-dark bg-opacity-75 rounded m-2 p-2'>
-            {% if view.kwargs.char_id != 0 %}
-                <button class='col-2 text-center text-white bg-danger p-2 m-1 rounded' onclick="deleteConfirmation('{{ item.name }}', {{ view.kwargs.char_id }}, '{{ item.delete_id }}')">X</button>
-            {% endif %}
-            
-            <a class='col text-center c-gold bg-dark p-2 rounded border border-primary' href='{{ item.id }}{% if item.eq_id %}?ref=eq;{{ item.eq_id }}{% elif item.char_item_id %}?ref=char;{{ item.char_item_id }}{% endif %}'>
-                <span class="{{ item.rarity }}">{% if item.equipped %}<span class="text-info">[Założone]</span> {% endif %}{{ item.name }}</span>
-            </a>
-        </div>
-    </div>
-    {% endfor %}
-</div>
-
-<div id='Amulety' class='container d-none'>
-    {% for item in items_amulets %}
-    <div class='item-list-entry' data-rarity='{{ item.rarity }}' data-search-text="{{ item.name }} {{ item.desc|default_if_none:'' }}">
-        <div class='row bg-dark bg-opacity-75 rounded m-2 p-2'>
-            {% if view.kwargs.char_id != 0 %}
-                <button class='col-2 text-center text-white bg-danger p-2 m-1 rounded' onclick="deleteConfirmation('{{ item.name }}', {{ view.kwargs.char_id }}, '{{ item.delete_id }}')">X</button>
-            {% endif %}
-            
-            <a class='col text-center c-gold bg-dark p-2 rounded border border-primary' href='{{ item.id }}{% if item.eq_id %}?ref=eq;{{ item.eq_id }}{% elif item.char_item_id %}?ref=char;{{ item.char_item_id }}{% endif %}'>
-                <span class="{{ item.rarity }}">{% if item.equipped %}<span class="text-info">[Założone]</span> {% endif %}{{ item.name }}</span>
-            </a>
-        </div>
-    </div>
-    {% endfor %}
-</div>
-
-<div id='Akcesoria' class='container d-none'>
-    {% for item in items_accessories %}
-    <div class='item-list-entry' data-rarity='{{ item.rarity }}' data-search-text="{{ item.name }} {{ item.desc|default_if_none:'' }}">
-        <div class='row bg-dark bg-opacity-75 rounded m-2 p-2'>
-            {% if view.kwargs.char_id != 0 %}
-                <button class='col-2 text-center text-white bg-danger p-2 m-1 rounded' onclick="deleteConfirmation('{{ item.name }}', {{ view.kwargs.char_id }}, '{{ item.delete_id }}')">X</button>
-            {% endif %}
-
-            <a class='col text-center c-gold bg-dark p-2 rounded border border-primary' href='{{ item.id }}{% if item.eq_id %}?ref=eq;{{ item.eq_id }}{% elif item.char_item_id %}?ref=char;{{ item.char_item_id }}{% endif %}'>
-                <span class="{{ item.rarity }}">{% if item.equipped %}<span class="text-info">[Założone]</span> {% endif %}{{ item.name }}</span>
-            </a>
-        </div>
-    </div>
-    {% endfor %}
-</div>
-
-<div id='Amunicja' class='container d-none'>
-    {% for item in items_ammo %}
-    <div class='item-list-entry' data-rarity='{{ item.rarity }}' data-search-text="{{ item.name }} {{ item.desc|default_if_none:'' }}">
-        <div class='row bg-dark bg-opacity-75 rounded m-2 p-2'>
-            {% if view.kwargs.char_id != 0 %}
-                <button class='col-2 text-center text-white bg-danger p-2 m-1 rounded' onclick="deleteConfirmation('{{ item.name }}', {{ view.kwargs.char_id }}, '{{ item.delete_id }}')">X</button>
-            {% endif %}
-
-            <a class='col text-center c-gold bg-dark p-2 rounded border border-primary' href='{{ item.id }}{% if item.eq_id %}?ref=eq;{{ item.eq_id }}{% elif item.char_item_id %}?ref=char;{{ item.char_item_id }}{% endif %}'>
-                <span class="{{ item.rarity }}">{% if item.equipped %}<span class="text-info">[Założone]</span> {% endif %}{{ item.name }}</span>
-            </a>
-        </div>
-    </div>
-    {% endfor %}
-</div>
-
-<div id='Wierzchowce' class='container d-none'>
-    {% for item in animals %}
-    <div class='item-list-entry animal-list-entry' data-rarity='{{ item.rarity }}' data-search-text="{{ item.name }} {{ item.desc|default_if_none:'' }}" data-category='{{ item.category|default_if_none:""|lower }}'>
-        <div class='row bg-dark bg-opacity-75 rounded m-2 p-2'>
-            {% if view.kwargs.char_id != 0 %}
-                <button class='col-2 text-center text-white bg-danger p-2 m-1 rounded' onclick="deleteConfirmation('{{ item.name }}', {{ view.kwargs.char_id }}, '{{ item.delete_id }}')">X</button>
-            {% endif %}
-            
-            <a class='col text-center c-gold bg-dark p-2 rounded border border-primary' href='{{ item.id }}{% if item.eq_id %}?ref=eq;{{ item.eq_id }}{% elif item.char_item_id %}?ref=char;{{ item.char_item_id }}{% endif %}'>
-                <span class="{{ item.rarity }}">{% if item.equipped %}<span class="text-info">[Założone]</span> {% endif %}{{ item.name }}</span>
-            </a>
-        </div>
-    </div>
-    {% endfor %}
-</div>
-
-<div id='Inne' class='container d-none'>
-    {% for item in items_other %}
-    <div class='item-list-entry' data-rarity='{{ item.rarity }}' data-search-text="{{ item.name }} {{ item.desc|default_if_none:'' }}">
-        <div class='row bg-dark bg-opacity-75 rounded m-2 p-2'>
-            {% if view.kwargs.char_id != 0 and not item.book_trade_locked %}
-                <button class='col-2 text-center text-white bg-danger p-2 m-1 rounded' onclick="deleteConfirmation('{{ item.name }}', {{ view.kwargs.char_id }}, '{{ item.delete_id }}')">X</button>
-            {% endif %}
-            
-            <a class='col text-center c-gold bg-dark p-2 rounded border border-primary' href='{{ item.id }}{% if item.eq_id %}?ref=eq;{{ item.eq_id }}{% elif item.char_item_id %}?ref=char;{{ item.char_item_id }}{% endif %}'>
-                <span class="{{ item.rarity }}">{% if item.equipped %}<span class="text-info">[Założone]</span> {% endif %}{{ item.name }}</span>
-            </a>
-            {% if item.is_book and item.eq_id %}
-                {% include 'dunnorpg/read_book_form.html' %}
-            {% endif %}
-        </div>
-    </div>
-    {% endfor %}
-</div>
-
+{% include 'dunnorpg/inventory_categories.html' %}
 
 <script>
     document.getElementById('tb-items').classList.remove('btn-outline-warning')
@@ -1311,14 +1129,56 @@
         window.location.href = "sell"+item_id+";"+chid+";"+selling_item_mod+";"+amount
     }
 
-    function giveItem(){
-        let from_chid = document.getElementById('chid').innerHTML
-        let to_chid = document.getElementById('give-character-id').value
-        let item_id = document.getElementById('give-item-id').value
-        let amount = document.getElementById('give-item-amount').value
+    document.getElementById('give-item-main')?.addEventListener('submit', async event => {
+        event.preventDefault()
+        const form = event.currentTarget
+        const button = form.querySelector('button[type="submit"]')
+        if(button.disabled){ return }
 
-        window.location.href = "give"+item_id+";"+from_chid+";"+to_chid+";"+amount
-    }
+        const errorMessage = document.getElementById('inventory-transfer-error')
+        const successMessage = document.getElementById('inventory-transfer-message')
+        errorMessage.classList.add('d-none')
+        successMessage.classList.add('d-none')
+        button.disabled = true
+        try {
+            const response = await fetch(form.action, {
+                method: 'POST',
+                body: new FormData(form),
+                headers: {'X-Requested-With': 'XMLHttpRequest'},
+            })
+            const data = response.headers.get('content-type')?.includes('application/json')
+                ? await response.json() : {}
+            if(!response.ok || !data.message){
+                throw new Error(data.message || 'Nie udało się potwierdzić transferu.')
+            }
+
+            if(data.inventory_html){
+                const fragment = document.createElement('template')
+                fragment.innerHTML = data.inventory_html
+                const ids = ['inventory-weight', 'charisma', 'give-item-id', 'catalogue-search-results', ...itemCategoryIds]
+                for(const id of ids){
+                    const next = fragment.content.getElementById(id)
+                    document.getElementById(id).replaceChildren(...next.childNodes)
+                }
+                applyItemRarityFilter()
+            }
+            else {
+                form.elements.item_id.options[0].textContent = `Monety (${data.coin_balance})`
+            }
+
+            form.reset()
+            form.classList.add('d-none')
+            successMessage.textContent = data.message
+            successMessage.classList.remove('d-none')
+        }
+        catch(error){
+            errorMessage.textContent = error.message
+            errorMessage.classList.remove('d-none')
+        }
+        finally {
+            button.disabled = false
+        }
+    })
 
     function openEqAdminRecord(event, icon){
         event.preventDefault()

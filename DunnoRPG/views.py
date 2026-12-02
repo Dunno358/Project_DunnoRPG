@@ -11,6 +11,7 @@ from django.db.models.functions import Lower
 from django.db.models.query import QuerySet
 from django.http import Http404, HttpResponse, HttpResponseNotAllowed, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.template.defaultfilters import floatformat
 from django.template.loader import render_to_string
 from django.urls import reverse_lazy
 from django.urls import reverse
@@ -2345,125 +2346,7 @@ def sell_item(request, **kwargs):
     except:
         messages.error(request, f"Gdzie chcesz to sprzedać? Najpierw zajrzyj z drużyną do jakiegoś miasta!")
     return redirect(f"/dunnorpg/items/ch{kwargs['char_id']}")
-@transaction.atomic
-def give_item(request, **kwargs):
-    from_char = get_object_or_404(models.Character, id=kwargs['from_char'])
-    to_char = get_object_or_404(models.Character, id=kwargs['to_char'])
-    raw_amount = str(kwargs['amount']).replace(",", ".")
-    try:
-        amount_decimal = Decimal(raw_amount)
-    except InvalidOperation:
-        messages.error(request, "Nieprawidlowa ilosc do transferu.")
-        return redirect(f"/dunnorpg/items/ch{from_char.id}")
 
-    if amount_decimal <= 0:
-        messages.error(request, "Ilosc do transferu musi byc wieksza od 0.")
-        return redirect(f"/dunnorpg/items/ch{from_char.id}")
-
-    if (to_char.type or "").lower() != "player" and not request.user.is_superuser:
-        messages.error(request, f"Cannot transfer to {to_char.name}.")
-        return redirect(f"/dunnorpg/items/ch{from_char.id}")
-    item_ref = str(kwargs["item_id"])
-    if item_ref != "0":
-        given_amount = int(amount_decimal.to_integral_value(rounding=ROUND_FLOOR))
-        if given_amount < 1:
-            messages.error(request, "Ilosc przedmiotow do transferu musi wynosic co najmniej 1.")
-            return redirect(f"/dunnorpg/items/ch{from_char.id}")
-
-        source_type = "eq"
-        source_id = item_ref
-        if "-" in item_ref:
-            source_type, source_id = item_ref.split("-", 1)
-
-        if not source_id.isdigit() or source_type not in {"eq", "char"}:
-            messages.error(request, "Nieprawidlowy przedmiot do transferu.")
-            return redirect(f"/dunnorpg/items/ch{from_char.id}")
-
-        if source_type == "char":
-            given_amount = 1
-            char_item = get_object_or_404(models.CharItems, id=int(source_id), character=from_char.name)
-            itemDesc = get_object_or_404(models.Items, name=char_item.name)
-            if itemDesc.unobtainable:
-                messages.error(request, f"{char_item.name} nie moze zostac przekazane.")
-                return redirect(f"/dunnorpg/items/ch{from_char.id}")
-
-            max_weight = get_character_max_weight(to_char)
-            current_weight = get_character_current_weight(to_char)
-            if not can_add_item_to_eq_by_limits(to_char, itemDesc, 1):
-                messages.error(request, f"{to_char.name} moze miec maksymalnie {MAX_BAG_ITEMS_IN_EQ} torby w ekwipunku.")
-                return redirect(f"/dunnorpg/items/ch{from_char.id}")
-
-            if itemDesc.weight + current_weight <= max_weight:
-                models.Eq.objects.create(
-                    owner=to_char.owner,
-                    character=to_char.name,
-                    name=char_item.name,
-                    type=itemDesc.type,
-                    weight=itemDesc.weight,
-                    durability=clamp_item_durability(itemDesc, char_item.durability),
-                    amount=1,
-                    additional_description=char_item.additional_description,
-                    use_amount=char_item.use_amount,
-                )
-
-                delete_char_item(char_item)
-                messages.success(request, f"Transferred {itemDesc.name} to {to_char.name}.")
-            else:
-                messages.error(request, f"Not enough space in {to_char.name} equipment.")
-            return redirect(f"/dunnorpg/items/ch{from_char.id}")
-
-        eq_item = get_object_or_404(models.Eq.objects.select_for_update(), id=int(source_id), character=from_char.name)
-        if eq_item.book_trade_locked:
-            messages.error(request, BOOK_TRADE_LOCKED)
-            return redirect('items', char_id=from_char.id)
-        itemDesc = get_object_or_404(models.Items, name=eq_item.name)
-        if itemDesc.unobtainable:
-            messages.error(request, f"{eq_item.name} nie moze zostac przekazane.")
-            return redirect(f"/dunnorpg/items/ch{from_char.id}")
-
-        if given_amount <= eq_item.amount:
-            max_weight = get_character_max_weight(to_char)
-            current_weight = get_character_current_weight(to_char)
-
-            if not can_add_item_to_eq_by_limits(to_char, itemDesc, given_amount):
-                messages.error(request, f"{to_char.name} moze miec maksymalnie {MAX_BAG_ITEMS_IN_EQ} torby w ekwipunku.")
-                return redirect(f"/dunnorpg/items/ch{from_char.id}")
-
-            if itemDesc.weight * given_amount + current_weight <= max_weight:
-                models.Eq.objects.create(
-                    owner=to_char.owner,
-                    character=to_char.name,
-                    name=eq_item.name,
-                    type=eq_item.type,
-                    weight=itemDesc.weight*given_amount,
-                    durability=clamp_item_durability(itemDesc, eq_item.durability),
-                    amount=given_amount,
-                    additional_description=eq_item.additional_description,
-                    use_amount=eq_item.use_amount,
-                )
-
-                messages.success(request, f"Transferred {eq_item.name} to {to_char.name}.")
-                if given_amount >= eq_item.amount:
-                    eq_item.delete()
-                else:
-                    eq_item.amount -= given_amount
-                    eq_item.weight -= itemDesc.weight * given_amount
-                    eq_item.save()
-            else:
-                messages.error(request, f"Not enough space in {to_char.name} equipment.")
-        else:
-            messages.error(request, f"Chcesz dać więcej niż masz? Linióweczka...")
-    else:
-        given_amount = float(amount_decimal)
-        if from_char.coins>=given_amount:
-            from_char.coins -= given_amount
-            from_char.save()
-            to_char.coins += given_amount
-            to_char.save()
-            messages.success(request, f"Transferred {given_amount} coins to {to_char.name}.")
-        else:
-            messages.error(request, f"{from_char.name} is too poor for that.")
-    return redirect(f"/dunnorpg/items/ch{from_char.id}")
 
 @require_POST
 def move_hand_item_to_side(request, char_id, item_id):
@@ -3646,6 +3529,10 @@ def manageFoodAndWater(char, value, stat_type):  # stat_type: "food" or "water"
     return char, msg
 
 
+def can_transfer_inventory(user, character):
+    return user.is_authenticated and (user.is_superuser or character.owner == user.username)
+
+
 class ItemsView(ListView):
     model = models.Items
     template_name = 'items.html'
@@ -3848,73 +3735,194 @@ class ItemsView(ListView):
                     else:
                         context[names[x]] = models.Items.objects.filter(type=types[x], found=True).order_by(Lower('name'))
         else:
-            
-            items_weight = get_character_current_weight(self.character)
-            max_weight = get_character_max_weight(self.character)
-            
-            charisma = self.character.CHAR + effect_stat_modifier(self.character, "CHAR")
-            for mod in models.Mods.objects.filter(character=self.character.name, field="CHAR"):
-                charisma += mod.value
-            for item in models.CharItems.objects.filter(character=self.character.name):
-                desc = get_object_or_404(models.Items, name=item.name)
-                try:
-                   if "CHAR" in desc.skillStats:
-                       for stat in desc.skillStats.split(";"):
-                           if stat.startswith("CHAR"): charisma += int(f"{stat[4]}{stat[5]}")
-                except:
-                    pass
-            
-            context['charisma'] = charisma
-            context['current_weight'] = items_weight
-            context['max_weight'] = max_weight
-            context['items_singlehand'] = self.sort_items_by_name(self.singlehand)
-            context['items_twohand'] = self.sort_items_by_name(self.twohand)
-            context['items_gunpowder'] = self.sort_items_by_name(self.gunpowder)
-            context['animals'] = self.sort_items_by_name(self.animals)
-            context['items_helmet'] = self.sort_items_by_name(self.armor_dict['helmet'])
-            context['items_torso'] = self.sort_items_by_name(self.armor_dict['torso'])
-            context['items_gloves'] = self.sort_items_by_name(self.armor_dict['gloves'])
-            context['items_boots'] = self.sort_items_by_name(self.armor_dict['boots'])
-            context['items_amulets'] = self.sort_items_by_name(self.armor_dict['amulets'])
-            context['items_accessories'] = self.sort_items_by_name(self.armor_dict['accessories'])
-            context['items_ammo'] = self.sort_items_by_name(self.armor_dict['ammo'])
-            context['items_other'] = self.sort_items_by_name(self.armor_dict['other'])
+            context.update(self.get_inventory_context())
             context['all_items'] = models.Items.objects.order_by('name')
-            player_items = models.Eq.objects.filter(character=self.character.name)
-            context['reading_book'] = current_reading_book(player_items.filter(owner=self.character.owner))
-            equipped_items = models.CharItems.objects.filter(character=self.character.name).exclude(name__isnull=True).exclude(name='')
-            unobtainable_item_names = models.Items.objects.filter(unobtainable=True).values_list('name', flat=True)
-            player_items = list(player_items.filter(book_trade_locked=False).exclude(name__in=unobtainable_item_names))
-            equipped_items = list(equipped_items.exclude(name__in=unobtainable_item_names))
-            equipped_item_weights = dict(
-                models.Items.objects.filter(name__in={item.name for item in equipped_items}).values_list('name', 'weight')
-            )
-            transfer_items = [
-                {
-                    "transfer_id": f"eq-{item.id}",
-                    "name": item.name,
-                    "durability": item.durability,
-                    "amount": item.amount,
-                    "weight": item.weight,
-                    "equipped": False,
-                }
-                for item in player_items
-            ]
-            transfer_items += [
-                {
-                    "transfer_id": f"char-{item.id}",
-                    "name": item.name,
-                    "durability": item.durability,
-                    "amount": 1,
-                    "weight": equipped_item_weights.get(item.name, 0),
-                    "equipped": True,
-                }
-                for item in equipped_items
-            ]
-            context['transfer_items'] = sorted(transfer_items, key=lambda item: (item["name"] or "").lower())
-            context['characters'] = models.Character.objects.filter(hidden=False, type__iexact='Player').values()
-            context['character'] = self.character
+            context['can_transfer'] = can_transfer_inventory(self.request.user, self.character)
+            if context['can_transfer']:
+                context['characters'] = models.Character.objects.filter(
+                    hidden=False, type__iexact='Player',
+                ).exclude(pk=self.character.pk).values('id', 'name')
         return context
+
+    def get_inventory_context(self):
+        context = {'view': self, 'character': self.character, 'items': self.object_list}
+        items_weight = get_character_current_weight(self.character)
+        max_weight = get_character_max_weight(self.character)
+
+        charisma = self.character.CHAR + effect_stat_modifier(self.character, "CHAR")
+        for mod in models.Mods.objects.filter(character=self.character.name, field="CHAR"):
+            charisma += mod.value
+        for item in models.CharItems.objects.filter(character=self.character.name):
+            desc = get_object_or_404(models.Items, name=item.name)
+            try:
+               if "CHAR" in desc.skillStats:
+                   for stat in desc.skillStats.split(";"):
+                       if stat.startswith("CHAR"): charisma += int(f"{stat[4]}{stat[5]}")
+            except:
+                pass
+
+        context['charisma'] = charisma
+        context['current_weight'] = items_weight
+        context['max_weight'] = max_weight
+        context['items_singlehand'] = self.sort_items_by_name(self.singlehand)
+        context['items_twohand'] = self.sort_items_by_name(self.twohand)
+        context['items_gunpowder'] = self.sort_items_by_name(self.gunpowder)
+        context['animals'] = self.sort_items_by_name(self.animals)
+        context['items_helmet'] = self.sort_items_by_name(self.armor_dict['helmet'])
+        context['items_torso'] = self.sort_items_by_name(self.armor_dict['torso'])
+        context['items_gloves'] = self.sort_items_by_name(self.armor_dict['gloves'])
+        context['items_boots'] = self.sort_items_by_name(self.armor_dict['boots'])
+        context['items_amulets'] = self.sort_items_by_name(self.armor_dict['amulets'])
+        context['items_accessories'] = self.sort_items_by_name(self.armor_dict['accessories'])
+        context['items_ammo'] = self.sort_items_by_name(self.armor_dict['ammo'])
+        context['items_other'] = self.sort_items_by_name(self.armor_dict['other'])
+        player_items = models.Eq.objects.filter(character=self.character.name)
+        context['reading_book'] = current_reading_book(player_items.filter(owner=self.character.owner))
+        equipped_items = models.CharItems.objects.filter(character=self.character.name).exclude(name__isnull=True).exclude(name='')
+        unobtainable_item_names = models.Items.objects.filter(unobtainable=True).values_list('name', flat=True)
+        player_items = list(player_items.filter(book_trade_locked=False).exclude(name__in=unobtainable_item_names))
+        equipped_items = list(equipped_items.exclude(name__in=unobtainable_item_names))
+        equipped_item_weights = dict(
+            models.Items.objects.filter(name__in={item.name for item in equipped_items}).values_list('name', 'weight')
+        )
+        transfer_items = [
+            {
+                "transfer_id": f"eq-{item.id}",
+                "name": item.name,
+                "durability": item.durability,
+                "amount": item.amount,
+                "weight": item.weight,
+                "equipped": False,
+            }
+            for item in player_items
+        ]
+        transfer_items += [
+            {
+                "transfer_id": f"char-{item.id}",
+                "name": item.name,
+                "durability": item.durability,
+                "amount": 1,
+                "weight": equipped_item_weights.get(item.name, 0),
+                "equipped": True,
+            }
+            for item in equipped_items
+        ]
+        context['transfer_items'] = sorted(transfer_items, key=lambda item: (item["name"] or "").lower())
+        return context
+
+
+class InventoryTransferView(ItemsView):
+    http_method_names = ['post']
+
+    @transaction.atomic
+    def post(self, request, char_id):
+        partial = is_partial_request(request)
+
+        def respond(message, status=200, **data):
+            if partial:
+                return JsonResponse({'message': message, **data}, status=status)
+            if status == 200:
+                messages.success(request, message)
+            else:
+                messages.error(request, message)
+            return redirect('items', char_id=char_id)
+
+        try:
+            recipient_id = int(request.POST.get('to_char', ''))
+            amount = Decimal(request.POST.get('amount', '').replace(',', '.'))
+        except (ValueError, InvalidOperation):
+            return respond('Podaj odbiorcę i prawidłową ilość.', status=400)
+        if not amount.is_finite() or amount <= 0:
+            return respond('Ilość do transferu musi być większa od zera.', status=400)
+
+        # Lock both characters in the same order, including for transfers in opposite directions.
+        characters = {
+            character.pk: character
+            for character in models.Character.objects.select_for_update()
+            .filter(pk__in=[char_id, recipient_id]).order_by('pk')
+        }
+        from_char = characters.get(char_id)
+        to_char = characters.get(recipient_id)
+        if from_char is None or not can_transfer_inventory(request.user, from_char):
+            return respond('Brak dostępu do ekwipunku nadawcy.', status=403)
+        if to_char is None or to_char.pk == from_char.pk:
+            return respond('Wybierz inną postać jako odbiorcę.', status=400)
+        if (to_char.type or '').lower() != 'player' and not request.user.is_superuser:
+            return respond(f'Nie można przekazać przedmiotów ani monet postaci {to_char.name}.', status=403)
+
+        item_ref = request.POST.get('item_id', '')
+        if item_ref == '0':
+            if amount > Decimal(str(from_char.coins)):
+                return respond(f'{from_char.name} nie ma tylu monet.', status=400)
+            given_amount = float(amount)
+            from_char.coins -= given_amount
+            to_char.coins += given_amount
+            from_char.save(update_fields=['coins'])
+            to_char.save(update_fields=['coins'])
+            return respond(
+                f'Przekazano {floatformat(given_amount, -1)} monet postaci {to_char.name}.',
+                coin_balance=floatformat(from_char.coins, -1),
+            )
+
+        item_reference = re.fullmatch(r'(?:(eq|char)-)?([0-9]{1,19})', item_ref)
+        if not item_reference:
+            return respond('Nieprawidłowy przedmiot do transferu.', status=400)
+        given_amount = amount.to_integral_value(rounding=ROUND_FLOOR)
+        if given_amount < 1:
+            return respond('Ilość przedmiotów do transferu musi wynosić co najmniej 1.', status=400)
+
+        source_type, source_id = item_reference.groups()
+        equipped = source_type == 'char'
+        item_model = models.CharItems if equipped else models.Eq
+        item = item_model.objects.select_for_update().filter(pk=int(source_id), character=from_char.name).first()
+        if item is None:
+            return respond('Tego przedmiotu nie ma już w ekwipunku.', status=404)
+        if not equipped and item.book_trade_locked:
+            return respond(BOOK_TRADE_LOCKED, status=400)
+        description = get_object_or_404(models.Items, name=item.name)
+        if description.unobtainable:
+            return respond(f'Nie można przekazać przedmiotu {item.name}.', status=400)
+        available_amount = 1 if equipped else item.amount
+        if not equipped and given_amount > available_amount:
+            return respond('Nie masz tylu sztuk tego przedmiotu.', status=400)
+        given_amount = 1 if equipped else int(given_amount)
+
+        weight = description.weight * given_amount
+        if not can_add_item_to_eq_by_limits(to_char, description, given_amount):
+            return respond(f'{to_char.name} może mieć maksymalnie {MAX_BAG_ITEMS_IN_EQ} torby w ekwipunku.', status=400)
+        if weight + get_character_current_weight(to_char) > get_character_max_weight(to_char):
+            return respond(f'{to_char.name} nie ma miejsca na ten przedmiot.', status=400)
+
+        models.Eq.objects.create(
+            owner=to_char.owner,
+            character=to_char.name,
+            name=item.name,
+            type=description.type if equipped else item.type,
+            weight=weight,
+            durability=clamp_item_durability(description, item.durability),
+            amount=given_amount,
+            additional_description=item.additional_description,
+            use_amount=item.use_amount,
+        )
+        if equipped:
+            delete_char_item(item)
+        elif given_amount == available_amount:
+            item.delete()
+        else:
+            item.amount -= given_amount
+            item.weight -= weight
+            item.save(update_fields=['amount', 'weight'])
+
+        message = f'Przekazano {item.name} postaci {to_char.name}.'
+        if not partial:
+            return respond(message)
+
+        self.object_list = self.get_queryset()
+        inventory_html = render_to_string(
+            'dunnorpg/inventory_transfer_update.html', self.get_inventory_context(), request=request,
+        )
+        return respond(message, inventory_html=inventory_html)
+
 
 class ItemDetailView(DetailView):
     model = models.Items

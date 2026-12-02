@@ -1,0 +1,9 @@
+<span id="inventory-weight">{{ current_weight }}/{{ max_weight }}kg</span>
+<span id="charisma">{{ charisma }}</span>
+<select id="give-item-id">
+    {% include 'dunnorpg/inventory_transfer_options.html' %}
+</select>
+<div id="catalogue-search-results">
+    {% include 'dunnorpg/items_results.html' %}
+</div>
+{% include 'dunnorpg/inventory_categories.html' %}
