@@ -1932,31 +1932,7 @@
         </button>
     </div>    
     
-    <form id="notes-block" class="d-none position-fixed mt-2 border border-primary bg-gray rounded" 
-    style="width: 99%;left: 0%;top: 10vh;height: 75%; z-index: 6;" method="post" action="/dunnorpg/update_field/{{ value.id }}?model=Character" onsubmit="saveCharacterNotes(event)">
-        {% csrf_token %}
-        <div class="row">
-            <div class="col"></div>
-            <button class="col-2 bg-danger border-0 rounded m-1 text-white" type="button"
-            onclick="this.parentNode.parentNode.classList.add('d-none')">X</button>
-        </div>
-        <div class="row text-center c-gold">
-            <input type="hidden" name="id" value="{{ value.id|unlocalize }}">
-            <input type="hidden" name="model" value="Character">
-            <h5 class="fw-bold col text-center">Notatki:</h5>
-        </div>    
-        <div class="row">
-            <textarea class="card-body m-2 rounded" name="notes-text"
-            style="height: 55vh; background-color: #dbc78a;">{{ value.notes }}</textarea>
-        </div>
-        <div class="row ms-3 me-3">
-            <button type="submit" class="col bg-success border-0 rounded fst-italic text-light h6 p-2 mb-0 mt-2">
-                Zapisz
-            </button>
-        </div>
-    </form>
-
-    {% include 'dunnorpg/character_effects_block.html' with character=value %}
+    {% include 'dunnorpg/character_effects_block.html' with character=object %}
     
 
     <div name='Skills' style='' class="row m-2 p-2 position-absolute d-none rounded container col card-body c-gold border border-warning bg-dark">
@@ -2053,13 +2029,14 @@
         <div onclick='show_result_at_window("Overwatch")' data-fight-only class='col-4 m-0 p-1 btn btn-dark btn-outline-warning border border-warning rounded{% if not value.inFight %} d-none{% endif %}'>
             <span class='fa-regular fa-eye-slash' id="overwatch-icon"></span><br>Overwatch
         </div>
-        <div onclick='document.getElementById("notes-block").classList.remove("d-none")' data-fight-only class='col-2 m-0 p-0 btn btn-dark btn-outline-warning border border-warning rounded{% if not value.inFight %} d-none{% endif %}'>
-            <span class='fas fa-pencil-alt mt-4'></span><br>
-        </div>
+        <button type="button" onclick="document.getElementById('notes-dialog').showModal()" aria-label="Notatki"
+                data-fight-only class="col-2 m-0 p-0 btn btn-dark btn-outline-warning border border-warning rounded{% if not value.inFight %} d-none{% endif %}">
+            <span class="fas fa-pencil-alt" aria-hidden="true"></span>
+        </button>
         <button data-outside-fight class="col-6 m-0 p-1 btn btn-dark btn-outline-warning border border-warning rounded{% if value.inFight %} d-none{% endif %}" type="button" onclick="openInventoryIframe()">
             <span class="character-backpack-icon" aria-hidden="true"></span><br>Ekwipunek
         </button>
-        <button onclick='document.getElementById("notes-block").classList.remove("d-none")' data-outside-fight class='col-6 m-0 p-1 btn btn-dark btn-outline-warning border border-warning rounded{% if value.inFight %} d-none{% endif %}' type="button">
+        <button onclick="document.getElementById('notes-dialog').showModal()" data-outside-fight class='col-6 m-0 p-1 btn btn-dark btn-outline-warning border border-warning rounded{% if value.inFight %} d-none{% endif %}' type="button">
             <span class="fas fa-pencil-alt" aria-hidden="true"></span><br>Notatki
         </button>
     </div>

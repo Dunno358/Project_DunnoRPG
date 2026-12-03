@@ -841,6 +841,15 @@ def getCharacterEffects(character):
     return sorted(active_effects(character), key=lambda effect: is_read_books_effect(effect.name))
 
 
+@register.simple_tag
+def character_mutations(character):
+    names = list(dict.fromkeys(character.mutation_names))
+    descriptions = dict(
+        models.Mutations.objects.filter(name__in=names).order_by('-pk').values_list('name', 'description')
+    )
+    return [{'name': name, 'description': descriptions.get(name)} for name in names]
+
+
 register.filter('effectDisadvantageDice', disadvantage_dice)
 register.filter('dodgeDisabled', dodge_disabled)
 register.filter('injuredHands', injured_hands)

@@ -67,7 +67,11 @@ class Character(models.Model):
     notes = models.TextField(blank=True, null=True)
     model_url = models.CharField(max_length=255, blank=True, null=True)
     hidden = models.BooleanField(default=False)
-    
+
+    @property
+    def mutation_names(self):
+        names = (name.strip() for name in (self.mutation or "").split(";"))
+        return [name for name in names if name and name != "-"]
 
     def save(self, force_insert=False, force_update=False, using=None, update_fields=None):
         if self.pk and self.inFight and (

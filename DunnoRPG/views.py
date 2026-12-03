@@ -201,10 +201,17 @@ def is_visible_for_current_chapter(value, current_chapter):
     value = (value or "").strip()
     if not value:
         return False
-    if "-" not in value:
+    current_chapter = CHAPTER_NAME_ALIASES.get(current_chapter, current_chapter)
+    prefix, colon, _ = value.partition(":")
+    prefix = prefix.strip()
+    chapter_name = CHAPTER_NAME_ALIASES.get(prefix, prefix)
+    if colon and chapter_name in CHAPTER_CHOICES:
+        return chapter_name == current_chapter
+    prefix, hyphen, _ = value.partition("-")
+    if not hyphen:
         return True
-    chapter_name = value.split("-", 1)[0].strip()
-    return chapter_name == current_chapter
+    chapter_name = prefix.strip()
+    return CHAPTER_NAME_ALIASES.get(chapter_name, chapter_name) == current_chapter
 
 def is_partial_request(request):
     return (
@@ -4549,18 +4556,14 @@ def add_mutation(request):
     if request.method == 'POST':
         character = get_object_or_404(models.Character, id=request.POST.get('character'), type__iexact='Player')
         mutation = get_object_or_404(models.Mutations, id=request.POST.get('mutation'))
-        current_mutations = [
-            mutation_name.strip()
-            for mutation_name in (character.mutation or "").split(";")
-            if mutation_name.strip() and mutation_name.strip() != "-"
-        ]
+        current_mutations = character.mutation_names
 
         if mutation.name in current_mutations:
             messages.warning(request, f"{character.name} already has mutation {mutation.name}.")
         else:
             current_mutations.append(mutation.name)
             character.mutation = ";".join(current_mutations)
-            character.save()
+            character.save(update_fields=['mutation'])
             messages.success(request, f"Added mutation {mutation.name} to {character.name}.")
 
     return redirect('gm_panel')

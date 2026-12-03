@@ -1,81 +1,108 @@
 {% load filters %}
+{% character_mutations character as mutations %}
 
 <div name="Effects" data-disadvantages="{{ character|effectDisadvantageDice|join:',' }}"
      data-dodge-disadvantages="{{ character|effectDisadvantageDice:True|join:',' }}"
      data-dodge-disabled="{{ character|dodgeDisabled|yesno:'true,false' }}"
      data-injured-hands="{{ character|injuredHands|join:',' }}"
      class="row d-none m-0 p-2 position-absolute rounded container col card-body c-gold border border-warning bg-dark mt-4">
-    <p class="text-center fw-bold mb-2">Efekty</p>
-    <details class="mb-1">
-        <summary class="btn btn-sm btn-primary">Dodaj efekt</summary>
-        <form data-effect-action method="post" action="{% url 'add_character_effect' character.id %}" class="row g-2 mt-1 pb-2">
-            {% csrf_token %}
-            <label class="col-md-4">Efekt
-                <select name="effect" class="form-select form-select-sm" required>
-                    <option value="">Wybierz efekt</option>
-                    {% for definition in effect_definitions %}
-                        <option value="{{ definition.pk }}">{{ definition.name }}</option>
-                    {% endfor %}
-                </select>
-            </label>
-            <label class="col-md-2">Rundy
-                <input name="time" type="number" min="1" max="1000" value="1" required class="form-control form-control-sm">
-            </label>
-            <label class="col-md-4">Powód (opcjonalnie)
-                <input name="desc" type="text" class="form-control form-control-sm">
-            </label>
-            <div class="col-md-2 align-self-end">
-                <button class="btn btn-sm btn-warning w-100" type="submit">Dodaj</button>
-            </div>
-        </form>
-    </details>
-
-    {% for effect in character|getCharacterEffects %}
-        {% if effect.name|is_read_books_effect %}
-        <details id="read-books-history" class="w-100 bg-gray bg-gradient border border-warning rounded m-0 p-2 mt-2 mb-1" open>
-            <summary class="d-flex align-items-center gap-2">
-                <span class="flex-grow-1 h5 mb-0 text-start fst-italic">{{ effect.name }}</span>
-                <span class="btn btn-sm btn-primary text-light fw-bold read-books-toggle" aria-hidden="true"></span>
-            </summary>
-            {% if effect.desc %}
-                <hr class="border-warning my-1">
-                <p class="mb-0 text-center text-white-50">{{ effect.desc|linebreaksbr }}</p>
-            {% endif %}
-            {% if effect.description %}
-                <hr class="border-warning my-1">
-                <p class="mb-0 text-center text-white-50">{{ effect.description }}</p>
-            {% endif %}
-        </details>
-        {% else %}
-        <div class="w-100 bg-gray bg-gradient border border-warning rounded m-0 p-2 mt-2 mb-1">
-            <div class="d-flex align-items-center gap-2">
-                <div class="flex-grow-1 h5 mb-0 text-start fst-italic">{{ effect.name }}</div>
-                <form data-effect-action method="post" action="{% url 'remove_character_effect' character.id effect.id %}">
-                    {% csrf_token %}
-                    <button class="btn btn-sm btn-danger" type="submit" aria-label="Usuń efekt {{ effect.name }}">Usuń</button>
-                </form>
-            </div>
-            {% if effect.desc %}
-                <hr class="border-warning my-1">
-                <p class="mb-0 text-center text-white-50">{{ effect.desc|linebreaksbr }}</p>
-            {% endif %}
-            {% if effect.description %}
-                <hr class="border-warning my-1">
-                <p class="mb-0 text-center text-white-50">{{ effect.description }}</p>
-            {% endif %}
-            {% if effect.time != 1000 %}
-                <form data-effect-time method="post" action="{% url 'change_character_effect_time' character.id effect.id %}" class="text-center">
-                    {% csrf_token %}
-                    <hr class="border-warning my-1">
-                    <label class="fw-bold">Pozostało rund
-                        <input name="time" type="number" min="1" max="1000" value="{{ effect.time|stringformat:'d' }}" required
-                               aria-label="Pozostałe rundy efektu {{ effect.name }}" class="text-end border-0 fw-bold c-gold bg-transparent" style="width: 4.5rem;">
-                    </label>
-                </form>
-            {% endif %}
+    {% if mutations %}
+        <div class="btn-group w-100 px-0 mb-2" role="group" aria-label="Widok panelu efektów">
+            <button type="button" class="btn btn-sm btn-warning fw-bold w-50" aria-pressed="true"
+                    aria-controls="active-effects-panel" onclick="selectEffectsPanel(this)">Efekty</button>
+            <button type="button" id="effects-mutations-button" class="btn btn-sm btn-outline-warning fw-bold w-50"
+                    aria-pressed="false" aria-controls="effects-mutations-panel" onclick="selectEffectsPanel(this)">Mutacje</button>
         </div>
-        {% endif %}
-    {% empty %}
-        <p class="text-center text-white-50 my-2">Brak efektów.</p>
-    {% endfor %}
+    {% else %}
+        <p class="text-center fw-bold mb-2">Efekty</p>
+    {% endif %}
+    <div id="active-effects-panel" class="w-100 px-0">
+        <details class="mb-1">
+            <summary class="btn btn-sm btn-primary">Dodaj efekt</summary>
+            <form data-effect-action method="post" action="{% url 'add_character_effect' character.id %}" class="row g-2 mt-1 pb-2">
+                {% csrf_token %}
+                <label class="col-md-4">Efekt
+                    <select name="effect" class="form-select form-select-sm" required>
+                        <option value="">Wybierz efekt</option>
+                        {% for definition in effect_definitions %}
+                            <option value="{{ definition.pk }}">{{ definition.name }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                <label class="col-md-2">Rundy
+                    <input name="time" type="number" min="1" max="1000" value="1" required class="form-control form-control-sm">
+                </label>
+                <label class="col-md-4">Powód (opcjonalnie)
+                    <input name="desc" type="text" class="form-control form-control-sm">
+                </label>
+                <div class="col-md-2 align-self-end">
+                    <button class="btn btn-sm btn-warning w-100" type="submit">Dodaj</button>
+                </div>
+            </form>
+        </details>
+
+        {% for effect in character|getCharacterEffects %}
+            {% if effect.name|is_read_books_effect %}
+            <details id="read-books-history" class="w-100 bg-gray bg-gradient border border-warning rounded m-0 p-2 mt-2 mb-1" open>
+                <summary class="d-flex align-items-center gap-2">
+                    <span class="flex-grow-1 h5 mb-0 text-start fst-italic">{{ effect.name }}</span>
+                    <span class="btn btn-sm btn-primary text-light fw-bold read-books-toggle" aria-hidden="true"></span>
+                </summary>
+                {% if effect.desc %}
+                    <hr class="border-warning my-1">
+                    <p class="mb-0 text-center text-white-50">{{ effect.desc|linebreaksbr }}</p>
+                {% endif %}
+                {% if effect.description %}
+                    <hr class="border-warning my-1">
+                    <p class="mb-0 text-center text-white-50">{{ effect.description }}</p>
+                {% endif %}
+            </details>
+            {% else %}
+            <div class="w-100 bg-gray bg-gradient border border-warning rounded m-0 p-2 mt-2 mb-1">
+                <div class="d-flex align-items-center gap-2">
+                    <div class="flex-grow-1 h5 mb-0 text-start fst-italic">{{ effect.name }}</div>
+                    <form data-effect-action method="post" action="{% url 'remove_character_effect' character.id effect.id %}">
+                        {% csrf_token %}
+                        <button class="btn btn-sm btn-danger" type="submit" aria-label="Usuń efekt {{ effect.name }}">Usuń</button>
+                    </form>
+                </div>
+                {% if effect.desc %}
+                    <hr class="border-warning my-1">
+                    <p class="mb-0 text-center text-white-50">{{ effect.desc|linebreaksbr }}</p>
+                {% endif %}
+                {% if effect.description %}
+                    <hr class="border-warning my-1">
+                    <p class="mb-0 text-center text-white-50">{{ effect.description }}</p>
+                {% endif %}
+                {% if effect.time != 1000 %}
+                    <form data-effect-time method="post" action="{% url 'change_character_effect_time' character.id effect.id %}" class="text-center">
+                        {% csrf_token %}
+                        <hr class="border-warning my-1">
+                        <label class="fw-bold">Pozostało rund
+                            <input name="time" type="number" min="1" max="1000" value="{{ effect.time|stringformat:'d' }}" required
+                                   aria-label="Pozostałe rundy efektu {{ effect.name }}" class="text-end border-0 fw-bold c-gold bg-transparent" style="width: 4.5rem;">
+                        </label>
+                    </form>
+                {% endif %}
+            </div>
+            {% endif %}
+        {% empty %}
+            <p class="text-center text-white-50 my-2">Brak efektów.</p>
+        {% endfor %}
+    </div>
+
+    {% if mutations %}
+        <div id="effects-mutations-panel" class="w-100 px-0" hidden>
+            <ul class="list-unstyled mb-0">
+                {% for mutation in mutations %}
+                    <li class="bg-gray border border-secondary rounded p-2 mb-1">
+                        <strong>{{ mutation.name }}</strong>
+                        {% if mutation.description %}
+                            <p class="text-light mb-0 mt-1">{{ mutation.description|linebreaksbr }}</p>
+                        {% endif %}
+                    </li>
+                {% endfor %}
+            </ul>
+        </div>
+    {% endif %}
 </div>

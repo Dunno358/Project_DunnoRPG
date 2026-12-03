@@ -28,6 +28,32 @@
         min-width: 0;
     }
 
+    #notes-dialog {
+        width: min(42rem, calc(100% - 1.5rem));
+        max-height: calc(100vh - 1.5rem);
+        max-height: calc(100dvh - 1.5rem);
+        overflow-y: auto;
+    }
+
+    #notes-dialog::backdrop {
+        background: rgba(0, 0, 0, 0.7);
+    }
+
+    #notes-text {
+        height: clamp(8rem, 45vh, 23rem);
+        height: clamp(8rem, 45dvh, 23rem);
+        background-color: #f3e7c9;
+        color: #302719;
+        border-color: #b99c61;
+        line-height: 1.6;
+        resize: vertical;
+    }
+
+    #notes-text:focus {
+        border-color: #e4b54a;
+        box-shadow: 0 0 0 0.2rem rgba(228, 181, 74, 0.3);
+    }
+
     #character-resource-dialog {
         width: calc(100% - 2rem);
         max-width: 48rem;
@@ -453,6 +479,29 @@ style="width: 98%; z-index: 20; margin-left: 0.1rem !important; margin-top: -1re
 {% include "dunnorpg/character_details_data.html" %}
 
 {% with value=chosen_character.0 %}
+<dialog id="notes-dialog" class="bg-dark c-gold border border-warning rounded-3 shadow p-0" aria-labelledby="notes-title">
+    <form method="post" action="{% url 'update_field' value.id %}" onsubmit="saveCharacterNotes(event)">
+        {% csrf_token %}
+        <input type="hidden" name="id" value="{{ value.id|unlocalize }}">
+        <input type="hidden" name="model" value="Character">
+        <header class="d-flex align-items-center gap-3 justify-content-between border-bottom border-secondary px-3 py-2">
+            <h2 id="notes-title" class="h5 mb-0">
+                <span class="fas fa-pencil-alt me-2" aria-hidden="true"></span>Notatki
+            </h2>
+            <button class="btn-close btn-close-white" type="button" aria-label="Zamknij notatki" onclick="this.closest('dialog').close()"></button>
+        </header>
+        <div class="p-3">
+            <label for="notes-text" class="visually-hidden">Treść notatek</label>
+            <textarea id="notes-text" class="form-control p-3" name="notes-text" placeholder="Wpisz notatki postaci…">
+{{ value.notes|default_if_none:"" }}</textarea>
+        </div>
+        <footer class="d-flex flex-wrap align-items-center justify-content-end gap-2 border-top border-secondary px-3 py-2">
+            <span id="notes-status" class="small me-auto" role="status"></span>
+            <button type="submit" class="btn btn-warning fw-bold px-4">Zapisz</button>
+        </footer>
+    </form>
+</dialog>
+
 <dialog id="magic-skill-dialog" class="magic-skill-dialog bg-dark c-gold border border-primary rounded p-0" aria-labelledby="magic-skill-title"
         oncancel="if(this.querySelector('form').dataset.pending === 'true') event.preventDefault()">
     <form id="magic-skill-form" onsubmit="submitMagicSkill(event)">
@@ -558,10 +607,12 @@ async function saveCharacterNotes(event){
         return
     }
     const button = form.querySelector('button[type="submit"]')
+    const status = form.querySelector('#notes-status')
     const originalText = button.textContent
     form.dataset.submitting = 'true'
     button.disabled = true
-    button.textContent = 'Zapisywanie...'
+    button.textContent = 'Zapisywanie…'
+    status.textContent = ''
 
     try{
         const response = await fetch(form.action, {
@@ -571,14 +622,18 @@ async function saveCharacterNotes(event){
                 'X-Requested-With': 'XMLHttpRequest',
             },
         })
-        const data = await response.json()
         if(!response.ok){
-            throw new Error(data.error || 'Nie udało się zapisać notatek.')
+            throw new Error('Nie udało się zapisać notatek.')
         }
-        showMessage(data.message || 'Notatki zapisane.', 'success')
+        const data = await response.json()
+        status.classList.remove('text-danger')
+        status.classList.add('text-light')
+        status.textContent = data.message || 'Notatki zapisane.'
     }
-    catch(error){
-        showMessage('Nie udało się zapisać notatek.', 'error')
+    catch{
+        status.classList.remove('text-light')
+        status.classList.add('text-danger')
+        status.textContent = 'Nie udało się zapisać notatek.'
     }
     finally{
         form.dataset.submitting = 'false'
@@ -856,11 +911,29 @@ function toggleSkillDetails(button){
     button.setAttribute('aria-label', collapsed ? 'Rozwiń umiejętność' : 'Zwiń umiejętność')
 }
 
-function preserveReadBooksVisibility(previous, next){
+function selectEffectsPanel(selectedButton){
+    const block = selectedButton.closest('[name="Effects"]')
+    selectedButton.parentElement.querySelectorAll('button[aria-controls]').forEach(button => {
+        const selected = button === selectedButton
+        const panel = block.querySelector('#' + button.getAttribute('aria-controls'))
+        button.setAttribute('aria-pressed', String(selected))
+        button.classList.toggle('btn-warning', selected)
+        button.classList.toggle('btn-outline-warning', !selected)
+        panel.hidden = !selected
+    })
+}
+
+function preserveEffectsBlockState(previous, next){
     const previousHistory = previous.querySelector('#read-books-history')
     const nextHistory = next.querySelector('#read-books-history')
     if(previousHistory && nextHistory){
         nextHistory.open = previousHistory.open
+    }
+
+    const mutationsSelected = previous.querySelector('#effects-mutations-button[aria-pressed="true"]')
+    const nextMutationsButton = next.querySelector('#effects-mutations-button')
+    if(mutationsSelected && nextMutationsButton){
+        selectEffectsPanel(nextMutationsButton)
     }
 }
 
@@ -1156,7 +1229,7 @@ function refreshEffectsBlock(effectsHtml){
     if(wasOpen){
         updatedEffectsBlock.classList.remove('d-none')
     }
-    preserveReadBooksVisibility(effectsBlock, updatedEffectsBlock)
+    preserveEffectsBlockState(effectsBlock, updatedEffectsBlock)
     effectsBlock.replaceWith(updatedEffectsBlock)
 }
 
@@ -2602,7 +2675,7 @@ async function refreshCharacterDetailsData(requestUrl = characterDetailsUrl.href
             throw new Error('Nie znaleziono bloku danych do odświeżenia.')
         }
 
-        preserveReadBooksVisibility(refreshRoot, nextRefreshRoot)
+        preserveEffectsBlockState(refreshRoot, nextRefreshRoot)
         refreshRoot.replaceWith(nextRefreshRoot)
         initCharacterDetailDynamicContent()
         panelVisibility.forEach(state => {
