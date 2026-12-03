@@ -31,6 +31,27 @@ Poruszanie się zużywa wyłącznie dostępny ruch. Możesz go wykorzystać w sw
 
 **Przykład.** Zaczynasz turę z 1 akcją. Atak mieczem jednoręcznym i użycie przedmiotu kosztują po 0,5 akcji, więc wydajesz całą pulę. Nadal możesz wykorzystać pozostały ruch, dopóki trwa Twoja tura.
 
+Więcej o zasięgu ruchu i sposobach jego zwiększenia znajdziesz w rozdziale [Mobilność](../mobilnosc/).
+
+## Mobilność
+
+### Ruch podstawowy
+
+W swojej turze możesz poruszyć się bez wydawania akcji. Bazowy ruch wynosi **4 heksy**, a dla **Juggernauta 3 heksy**.
+
+Zręczność (ZRE) po modyfikatorach wpływa na zasięg ruchu. Aplikacja dzieli ją przez 2, zaokrągla wynik w dół i dodaje go do ruchu. Przykładowo **ZRE 4** daje **+2 heksy**, a **ZRE −1** skraca ruch o **1 heks**. Na wynik wpływają też modyfikatory Mobilności, np. z rasy lub aktywnych efektów.
+
+### Przyspieszenie i sprint
+
+| Działanie | Koszt | Dodatkowy ruch |
+| --- | --- | --- |
+| Przyspieszenie | 0,5 akcji | Połowa zwykłego ruchu, zaokrąglona w górę |
+| Sprint | 1 akcja | Tyle samo heksów, ile wynosi zwykły ruch |
+
+**Przykład.** Przy bazie 4 heksów i ZRE 4 Twój zwykły ruch wynosi **6 heksów**. Przyspieszenie zwiększa go do **9**, a sprint do **12 heksów**.
+
+Efekty mogą skrócić ruch, narzucić maksymalny zasięg lub zablokować poruszanie się. Narzucony limit obowiązuje także przy przyspieszeniu i sprincie. Utrudnienia terenowe, np. błoto lub woda, rozliczacie przy stole.
+
 ## Umiejętności
 
 W katalogu znajdziesz kategorie **Magia**, **Zwarcie**, **Dystansowe**, **Zwinność**, **Edukacja**, **Natura**, **Ekwipunek** i **Inne**.
@@ -47,6 +68,30 @@ Po kliknięciu **Zakończ walkę** aplikacja przywraca pełną pulę użyć wszy
 
 Przycisk **Użyj** rozlicza licznik użyć. Jeśli umiejętność ma koszt akcji, odejmij go ręcznie od puli **Akcji** na karcie postaci. Przykładowo umiejętność za pół akcji zmniejsza pulę o **0,5**.
 
+## Przedmioty
+
+### Zakładanie wyposażenia
+
+Broń, pancerz i inne wyposażenie zakładasz na **karcie postaci**. Wybierz odpowiednie miejsce, np. rękę, miejsce przy pasie albo miejsce na napierśnik. Większość pozostałych przedmiotów nosisz w **Ekwipunku**.
+
+Broń dwuręczna zwykle zajmuje obie ręce. Jeśli nosisz ją jako broń zapasową, zajmuje oba miejsca przy pasie. **Wojskowe przeszkolenie** pozwala trzymać tarczę razem z dwuręczną bronią drzewcową o zasięgu 3 heksów.
+
+### Używanie i przekazywanie
+
+Jeśli przedmiot ma w Ekwipunku przycisk **Użyj**, kliknij go, aby zastosować opisany efekt. Niektóre przedmioty, np. część łupów, służą głównie do sprzedaży. Przedmiot możesz też przekazać innej postaci przez **Przekaż do innego gracza**, o ile zasady przedmiotu na to pozwalają.
+
+Przedmioty zużywalne mogą mieć kilka użyć. Przycisk pokazuje, ile ich pozostało, gdy jest ich więcej niż jedno. Po ostatnim użyciu egzemplarz znika z Ekwipunku. Osobne zasady czytania znajdziesz w rozdziale [Książki](../ksiazki/).
+
+### Puste naczynia
+
+Po wypiciu niektórych napojów lub mikstur w Ekwipunku zostaje **Pusta buteleczka** albo **Pusty bukłak**. Jeżeli przy naczyniu widzisz przycisk **Napełnij wodą**, użyj go przy dostępnym źródle wody. Aplikacja zamieni puste naczynie na pełne. Dostęp do źródła ustalacie przy stole.
+
+### Umiejętności przedmiotów
+
+Niektóre przedmioty dają dostęp do umiejętności, dopóki są założone. Aby skorzystać z umiejętności broni, trzymaj ją w ręce. Przeniesienie jej do Ekwipunku lub na pas odbiera dostęp do umiejętności nadawanej przez tę broń.
+
+Po wykorzystaniu jednorazowej właściwości przedmiotu możesz kliknąć jej opis na karcie postaci, aby go przekreślić. Ponowne kliknięcie przywraca opis. To znacznik na otwartej karcie postaci, który znika po jej odświeżeniu.
+
 ## Broń
 
 ### Wytrzymałość a obrażenia
@@ -60,6 +105,39 @@ Im bardziej zużyta broń, tym mniej obrażeń zadaje. Aplikacja oblicza obraże
 Broń dzieli się na tiery **T1–T6**. W obrębie podobnych broni wyższy tier zwykle oznacza większe obrażenia, wyższą wagę i wyższą cenę. Dokładne wartości sprawdzisz na karcie przedmiotu.
 
 Koszt naprawy zależy od ceny broni i stopnia jej zużycia. Przy takim samym procentowym zużyciu droższa broń ma wyższy bazowy koszt naprawy.
+
+## Pancerz
+
+Przy trafieniu w jedną część ciała aplikacja bierze pod uwagę pancerz założony właśnie w tym miejscu. Trafienie w tors rozliczasz z pancerzem napierśnika, a trafienie w głowę z pancerzem nakrycia głowy. Zasady trafień oraz obrażeń całego ciała są w rozdziale [Ataki w części ciała](../ataki-w-czesci-ciaa/).
+
+### Części wyposażenia
+
+| Miejsce | Przykładowe wyposażenie |
+| --- | --- |
+| Głowa | Hełm, czapka, kapelusz, kaptur |
+| Tors | Napierśnik, przeszywanica, koszula, tunika, kolczuga |
+| Ręce | Karwasze, rękawice, rękawy |
+| Nogi | Buty, nogawice |
+| Amulet | Naszyjnik, pierścień, bransoleta |
+| Akcesoria | Płaszcz, peleryna, kaptur, gorget |
+
+O przeznaczeniu przedmiotu decyduje miejsce wskazane na jego karcie. Przykładowo jeden kaptur może zajmować miejsce na głowie, a inny miejsce na akcesoria.
+
+### Waga i tier
+
+Kategorie wagowe od najlżejszej do najcięższej to **Lekkie**, **Lekkie+**, **Średnie**, **Średnie+** i **Ciężkie**. Klasa wyznacza najwyższą kategorię, jaką postać może nosić na głowie, torsie, rękach i nogach. Jeśli limit klasy to **Średnie**, możesz założyć również pancerz Lekki lub Lekki+.
+
+Elementy pancerza mają też tiery **T1–T6**. Waga założonego pancerza wlicza się do udźwigu i wpływa na kary do Zręczności (ZRE) i Celności (CEL). Szczegóły są w rozdziale [Udźwig](../udzwig/).
+
+### Naprawa
+
+Zużyty pancerz może chronić słabiej. W mieście, które oferuje usługę **Naprawa**, wybierz postać i przedmiot do naprawy. Możesz naprawić zarówno założony pancerz, jak i element schowany w ekwipunku.
+
+Aplikacja pokazuje cenę przed naprawą. Zależy ona od wartości przedmiotu, stopnia zużycia i Charyzmy postaci. Po opłaceniu naprawy przedmiot odzyskuje pełną Wytrzymałość.
+
+### Pancerz wierzchowca
+
+Na karcie postaci najpierw załóż wierzchowca, a potem wybierz dla niego zbroję w miejscu **Pancerz wierzchowca**. Ochrona zbroi dolicza się do własnego pancerza zwierzęcia. Zbroja ma osobną Wytrzymałość i można ją naprawić w mieście tak jak inne elementy pancerza.
 
 ## Ataki w części ciała
 
@@ -173,6 +251,44 @@ Klątwę możesz zatrzymać barierą, jeśli masz **co najmniej 10 punktów bari
 
 Jeśli masz mniej niż 10 punktów bariery albo rezygnujesz z bloku, klątwa omija barierę, a jej wartość pozostaje bez zmian. Blokowanie klątw rozliczacie przy stole.
 
+## Napojenie i Nasycenie
+
+**Napojenie** pokazuje, ile postaci zostało wody, a **Nasycenie** ile zapasu z jedzenia. Oba wskaźniki mieszczą się między **0% a 100%**.
+
+### Zużycie w walce
+
+Potwierdzony atak, parowanie, unik, blok tarczą, przeładowanie, użycie umiejętności oraz przyspieszenie lub sprint kosztują po **1 punkcie Napojenia i Nasycenia**. Aplikacja odejmuje je przy zatwierdzeniu działania, także gdy atak chybi. Zwykły ruch i ręczna korekta licznika akcji pozostawiają te wskaźniki bez zmian.
+
+### Głód i pragnienie
+
+Przy **20% lub mniej** Nasycenia postać odczuwa **Głód**, a przy **20% lub mniej** Napojenia odczuwa **Pragnienie**. Każdy z tych stanów daje jedno dodatkowe **Utrudnienie (−K6)** do testów akcji i reakcji. Jeśli oba występują naraz, odejmij wyniki **dwóch K6**. Stan ustępuje po podniesieniu odpowiedniego wskaźnika powyżej 20%. W pozostałych testach poza formularzem ataku lub reakcji uwzględnij te kości przy stole.
+
+Jeśli wskaźnik miałby spaść poniżej zera, zostaje na zerze, a brakujące punkty odejmujesz od PŻ. **Przykład.** Masz 2% Napojenia i tracisz 5 punktów. Napojenie spada do zera, a postać traci 3 PŻ.
+
+Jeśli przez głód lub pragnienie postać spadnie do **0 PŻ**, traci przytomność. Moment wybudzenia ustalacie przy stole. Po wybudzeniu postać ma **K4 PŻ**.
+
+### Jedzenie, picie i awans
+
+Użyj jedzenia lub napoju z ekwipunku, żeby uzupełnić odpowiedni wskaźnik. Posiłki zamówione do spożycia na miejscu w karczmie aplikacja rozlicza od razu.
+
+Za każdy zdobyty poziom aplikacja odejmuje **20 punktów Napojenia i 20 punktów Nasycenia**. Karty postaci zwierzęcych są zwolnione z tego kosztu.
+
+### Spędzenie nocy
+
+Po nocy tracisz tyle samo punktów Napojenia co Nasycenia. Wysokość utraty zależy od tego, jak spędzisz noc.
+
+| Sposób spędzenia nocy | Utrata każdego wskaźnika |
+| --- | --- |
+| Nocleg w Szopie | 40 punktów |
+| Kiepski Pokój | 30 punktów |
+| Zwykły Pokój | 15 punktów |
+| Dobry Pokój | 5 punktów |
+| Luksusowy Pokój | 0 punktów |
+| Spanie pod gołym niebem | 50 punktów |
+| Noc bez snu | 70 punktów |
+
+Nocleg w karczmie rozlicza aplikacja. Po spaniu pod gołym niebem lub nocy bez snu gracze sami odejmują podaną liczbę punktów od Napojenia i od Nasycenia.
+
 ## Alkohol
 
 ### Trunki
@@ -222,6 +338,12 @@ Jeśli postać kończy wydarzenie lub dzień w stanie **Pijany**, dostaje **Kaca
 - **Ogólne Utrudnienie** do rzutów przez pierwszą rundę następnego wydarzenia.
 - **-1 Mobilności** przez cały czas trwania Kaca.
 
+## Mutacje
+
+Postać może otrzymać mutację, która nadaje jej specjalną właściwość. Mutacje są fizycznymi zmianami ciała i utrzymują się po użyciu czarów oczyszczających.
+
+Jeśli postać ma mutację, na jej karcie otwórz **Efekty → Mutacje**. Znajdziesz tam nazwy i opisy posiadanych mutacji.
+
 ## Rozmiar
 
 Broń i pancerze pasują do postaci niezależnie od jej rozmiaru. Na planszy rozmiar decyduje o tym, jak skutecznie postać może skorzystać z przeszkody.
@@ -239,6 +361,59 @@ Porównaj wysokość przeszkody z rozmiarem postaci. Zwykły kamień może mieć
 **Przykład.** Za skałką o wysokości **0,5** goblin o rozmiarze **0,5** może się ukryć. Atakujący człowieka o rozmiarze **1** otrzymuje Utrudnienie do rzutu na CEL. Dla postaci o rozmiarze **1,5** ta skałka jest za niska, by dać osłonę.
 
 Typowe bazowe PŻ małych, średnich i dużych ras znajdziesz w rozdziale [Punkty życia](../punkty-zycia/).
+
+## Plansza
+
+### Oznaczenia i wysokość
+
+Kamienie, drzewa i inne przeszkody mogą mieć podaną wysokość. Ich przydatność jako osłony zależy od [rozmiaru postaci](../rozmiar/).
+
+| Oznaczenie | Znaczenie |
+| --- | --- |
+| Skośne kreski | Obszar niedostępny dla postaci |
+| Pionowe kreski | Schody |
+| Wielokolorowe linie | Tłum |
+| Niebieskie pola | Woda |
+| Zielone pola | Zarośla |
+
+Na schodach postać stojąca wyżej ma **Przewagę** do akcji przeciw postaci stojącej niżej. Postać stojąca niżej ma **Utrudnienie** do akcji przeciw tej stojącej wyżej. Reakcje rozliczacie według zwykłych zasad.
+
+### Tłum
+
+W tłumie postać porusza się z **połową Mobilności**. Atakując z sąsiedniego heksu, rozliczasz trafienie na zwykłych zasadach. Z dalszej odległości wykonaj osobny rzut **K20 za każdy heks tłumu między atakującym a celem**, zaczynając od najbliższego atakującemu. Wynik **1–10** zatrzymuje atak na tym heksie i oznacza śmierć postronnej osoby z tłumu. Przy **11–20** przejdź do następnego heksu. Jeśli atak przejdzie przez cały tłum, rozlicz go wobec zamierzonego celu.
+
+**Przykład.** Między atakującym a celem są trzy heksy tłumu. Jeśli na pierwszym wypadnie 14, a na drugim 8, atak zatrzymuje się na drugim heksie.
+
+Tłum może ukryć postać o rozmiarze równym rozmiarowi osób w tłumie lub mniejszym. Jeśli ukryta postać zaatakuje, przeciwnicy poznają sektor, z którego zaatakowała. Sektor tłumu ma najwyżej **3 × 3 heksy**.
+
+### Woda
+
+| Głębokość | Ruch i skutki |
+| --- | --- |
+| 25 | Utrata jednej czwartej Mobilności |
+| 50 | Utrata połowy Mobilności |
+| 75 | Ruch do 1 heksu. **Pływanie** pozwala doliczyć premię do ruchu ze Zręczności. |
+| 100 | Ruch do 1 heksu i **Tonięcie**. Z **Pływaniem** zachowujesz premię do ruchu ze Zręczności, unikasz Tonięcia, a w tej głębokości możesz wykonywać wyłącznie ruch. |
+
+**Tonięcie** zadaje **K6 obrażeń ignorujących pancerz** na początku tury postaci. Na karcie postaci dodaj je w **Efektach**, a aplikacja poprosi o rzut przy rozliczaniu rundy. Po wyjściu z głębokiej wody usuń efekt.
+
+### Zarośla
+
+Gęste zarośla dzielicie na sektory o wymiarach do **5 × 5 heksów**. Kiedy ukryta postać zaatakuje z zarośli, przeciwnicy poznają sektor, z którego zaatakowała.
+
+Wejście do sektora odsłania jego teren i przedmioty. Aby zauważyć ukryte postacie, wykonaj rzut **K20**. Podstawowy próg to **6**. Jeśli ukrywająca się postać ma premie do ukrywania, dodaj ich wyniki do progu. Przykładowo przy premiach K4 i K6 próg wynosi **6 + wynik K4 + wynik K6**. Dalsze przeszukanie sektora kosztuje **pełną akcję**.
+
+### Wspinanie
+
+W walce wejście na przeszkodę o wysokości własnej postaci kosztuje **cały ruch i pełną akcję**. Umiejętność **Niebywała zręczność** pozwala rozliczyć wspinanie w heksach ruchu.
+
+| Poziom | Maksymalna wysokość przeszkody | Koszt ruchu |
+| --- | --- | --- |
+| 1 | Wysokość postaci | 1 heks |
+| 2 | Dwie wysokości postaci | 2 heksy |
+| 3 | Trzy wysokości postaci | 3 heksy |
+
+Poza walką Niebywała zręczność daje Przewagę do wspinania i balansowania.
 
 ## Przewagi i utrudnienia terenowe
 

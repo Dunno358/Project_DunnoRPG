@@ -791,9 +791,11 @@ async function spendActions(cost){
 
     form.dataset.submitting = 'true'
     try{
+        const body = new FormData(form)
+        body.set('movement_cost', cost)
         const response = await fetch(form.action, {
             method: 'POST',
-            body: new FormData(form),
+            body,
             headers: {
                 'X-Requested-With': 'XMLHttpRequest',
             },
@@ -1757,6 +1759,9 @@ async function submitMagicSkill(event){
             throw new Error(data.error || 'Nie udało się użyć umiejętności.')
         }
         if(data.limited){ syncFightSkillUses({[data.skill_id]: data.uses_left}) }
+        if(document.getElementById('dice-input').dataset.inFight === 'true'){
+            await refreshCharacterDetailsData()
+        }
         form.closest('dialog').close()
         if(!Object.keys(data.values).length){
             const message = document.createElement('span')
@@ -2010,6 +2015,9 @@ async function handleWeaponAction(hand, item_id){
         const data = await response.json()
         syncWeaponAction(hand, data)
         if(!response.ok){ throw new Error(data.error || 'Nie udało się przeładować broni.') }
+        if(document.getElementById('dice-input').dataset.inFight === 'true'){
+            await refreshCharacterDetailsData()
+        }
     }catch(error){
         showMessage(error.message, 'error')
     }finally{
@@ -2199,21 +2207,40 @@ function gatherParryInfo(hand){
         top.textContent = stats
         center.replaceChildren()
         const block = Number(stats.match(/^Blok:\s*(\d+)$/)?.[1])
-        if(getEffectDisadvantageDice().length && Number.isFinite(block)){
-            const form = document.createElement('form')
-            form.id = 'shield-disadvantage-dice'
-            renderEffectDisadvantageRolls(form)
-            const button = document.createElement('button')
-            button.className = 'btn btn-warning'
-            button.textContent = 'Oblicz blok'
-            form.append(button)
-            form.addEventListener('submit', event => {
-                event.preventDefault()
-                const penalty = new FormData(form).getAll('effect_disadvantage').reduce((total, roll) => total + Number(roll), 0)
-                top.textContent = `Blok: ${Math.max(0, block - penalty)} (${block} − ${penalty})`
-            })
-            center.append(form)
-        }
+        const form = document.createElement('form')
+        form.id = 'shield-disadvantage-dice'
+        renderEffectDisadvantageRolls(form)
+        const button = document.createElement('button')
+        button.className = 'btn btn-warning'
+        button.textContent = 'Zatwierdź blok'
+        form.append(button)
+        form.addEventListener('submit', async event => {
+            event.preventDefault()
+            if(button.disabled){ return }
+            button.disabled = true
+            const body = new FormData(form)
+            body.set('weapon_id', weapon.dataset.itemId)
+            const penalty = body.getAll('effect_disadvantage').reduce((total, roll) => total + Number(roll), 0)
+            try{
+                const modal = document.getElementById('dice-input')
+                const response = await fetch(modal.dataset.parryUrl, {
+                    method: 'POST', body,
+                    headers: {'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value},
+                })
+                const data = await response.json()
+                if(!response.ok){ throw new Error(data.error || 'Nie udało się zatwierdzić bloku.') }
+                if(Number.isFinite(block) && penalty){
+                    top.textContent = `Blok: ${Math.max(0, block - penalty)} (${block} − ${penalty})`
+                }
+                form.remove()
+                await refreshCharacterDetailsData()
+            }
+            catch(error){
+                showMessage(error.message, 'error')
+                button.disabled = false
+            }
+        })
+        center.append(form)
         return
     }
     const ranged = ['weapon_range', 'weapon_gun'].includes(weapon.dataset.category)
@@ -2951,6 +2978,7 @@ async function useMovementBoost(boost, cost){
     movementTracker.totalMove = Math.min(characterMovementCap, movementTracker.baseMove + boost)
     movementTracker.remainingMove = movementTracker.totalMove
     renderMovementTracker()
+    await refreshCharacterDetailsData()
 }
 
 function renderMovementBoosts(baseMove){

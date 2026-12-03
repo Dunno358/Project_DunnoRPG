@@ -34,6 +34,7 @@ import json
 import math
 import random
 import re
+from unicodedata import normalize
 from urllib.parse import urlencode
 from pathlib import Path
 
@@ -388,8 +389,6 @@ def sync_item_granted_skills(character):
     item_skills.exclude(id__in=retained_ids).delete()
 
 
-maxAdvs = 2
-maxBigAdvs = 1
 
 ARMOR_WEIGHT_ORDER = {
     "light": 1,
@@ -1415,12 +1414,14 @@ def confirm_parry(request, char_id):
         if not can_use_held_item(char, weapon, description):
             return JsonResponse({'error': 'Nie możesz użyć tego wyposażenia z powodu urazu ręki.'}, status=409)
         if description.category == 'shield' or (description.type or '').lower() == 'shield':
-            return JsonResponse({'error': 'Tarcza używa wyłącznie wartości bloku.'}, status=400)
+            spend_combat_nourishment(char)
+            return JsonResponse({'advantageBalance': char.advantageBalance})
         expected_used = max(-2, min(2, char.advantageBalance))
         if used != expected_used:
             return JsonResponse({'error': 'Bilans przewag zmienił się. Otwórz ponownie formularz parowania.'}, status=409)
         char.advantageBalance -= used
         char.save(update_fields=['advantageBalance'])
+        spend_combat_nourishment(char)
         if request.POST.get('damages_weapon') == 'true':
             weapon.durability = max(0, weapon.durability - 1)
             weapon.save(update_fields=['durability'])
@@ -1448,6 +1449,7 @@ def confirm_dodge(request, char_id):
                                  'advantageBalance': char.advantageBalance}, status=409)
         char.advantageBalance -= used
         char.save(update_fields=['advantageBalance'])
+        spend_combat_nourishment(char)
         return JsonResponse({'advantageBalance': char.advantageBalance})
 
 
@@ -1513,6 +1515,7 @@ def confirm_attack(request, char_id):
         if critical.get('self_damage'):
             char.HP -= critical['self_damage']
         char.save(update_fields=['advantageBalance', 'HP', 'actionLeft', 'fight_damage_dealt'])
+        spend_combat_nourishment(char)
         if critical.get('effect_name'):
             add_active_effect(char.owner, char.name, critical['effect_name'], 1, critical['effect_description'])
         durability_loss = math.ceil(max(0, description.maxDurability) * critical.get('durability_loss', 0))
@@ -1561,6 +1564,7 @@ def reload_weapon(request, char_id, item_id):
         if char.inFight:
             char.actionLeft -= 0.5
             char.save(update_fields=['actionLeft'])
+            spend_combat_nourishment(char)
         weapon.reloaded = True
         weapon.save(update_fields=['reloaded'])
         return JsonResponse({'actionLeft': char.actionLeft, 'reloaded': True, 'needs_reload': False})
@@ -2771,9 +2775,20 @@ def change_coins(request, **kwargs):
             messages.error(request, msg)
             return redirect('character_detail', kwargs['char_id'])
     
+@transaction.atomic
 def change_action_amount(request, **kwargs):
     if request.method == 'POST':
-        char = get_object_or_404(models.Character, id=kwargs['char_id'])
+        char = get_object_or_404(models.Character.objects.select_for_update(), id=kwargs['char_id'])
+        movement_cost = request.POST.get('movement_cost')
+        if movement_cost is not None:
+            if not request.user.is_authenticated or (char.owner != request.user.username and not request.user.is_superuser):
+                return JsonResponse({'error': 'Brak dostępu do postaci.'}, status=403)
+            if movement_cost not in ('0.5', '1') or not char.inFight or char.actionLeft < float(movement_cost):
+                return JsonResponse({'error': 'Za mało akcji na zwiększenie ruchu.'}, status=400)
+            char.actionLeft -= float(movement_cost)
+            char.save(update_fields=['actionLeft'])
+            spend_combat_nourishment(char)
+            return JsonResponse({'actionLeft': char.actionLeft})
         try:
             action_left = float(request.POST['actions-amount'])
         except (TypeError, ValueError):
@@ -3245,6 +3260,7 @@ def execute_magical_skill(request, character, skill, details):
     if limited:
         skill.uses_left -= 1
         skill.save(update_fields=['uses_left'])
+    spend_combat_nourishment(character)
 
     return JsonResponse({
         'message': f'Użyto {skill.skill} lvl. {skill.level}.',
@@ -3272,6 +3288,7 @@ def char_use_skill(request, **kwargs):
     if skill.uses_left != 0:
         skill.uses_left -= 1
         skill.save(update_fields=['uses_left'])
+        spend_combat_nourishment(char)
         message = f'Użyto {skill.skill} lvl. {skill.level}.' if magical else f'Used {skill.skill}.'
         messages.warning(request, message)
     else:
@@ -3506,6 +3523,13 @@ def end_round(request, **kwargs):
         messages.warning(request, msg)
     return redirect('gm_panel')
 
+def spend_combat_nourishment(character):
+    if character.inFight:
+        manageFoodAndWater(character, -1, 'water')
+        manageFoodAndWater(character, -1, 'food')
+        character.save(update_fields=['HP', 'water', 'food'])
+
+
 def manageFoodAndWater(char, value, stat_type):  # stat_type: "food" or "water"
     effects = models.Effects.objects.filter(owner=char.owner, character=char.name)
     condition = {"food": "Głód", "water": "Pragnienie"}[stat_type]
@@ -3517,22 +3541,18 @@ def manageFoodAndWater(char, value, stat_type):  # stat_type: "food" or "water"
     setattr(char, stat_type, min(100, max(0, value_changed)))
 
     if value_changed > 20:
-        if value_now <= 20:
-            condition_effects.delete()
+        condition_effects.delete()
         return char, ""
 
-    if (
-        not condition_effects.exists()
-        and effects.filter(name="DużeUtrudnienie").count() < maxBigAdvs
-        and effects.filter(name=effect_name).count() < maxAdvs
-    ):
+    if not condition_effects.exists():
         models.Effects.objects.create(owner=char.owner, character=char.name, name=effect_name, desc=description, time=1000)
 
     msg = f"Odczuwasz {condition}"
     if value_changed < 0:
-        lost_hp = -value_changed
+        lost_hp = min(max(0, char.HP), -value_changed)
         char.HP = max(0, char.HP - lost_hp)
-        msg += f" i tracisz {lost_hp} PŻ"
+        if lost_hp:
+            msg += f" i tracisz {lost_hp} PŻ"
     return char, msg
 
 
@@ -4096,6 +4116,7 @@ class useItem(APIView):
                 if cost:
                     character.actionLeft -= cost
                     character.save(update_fields=['actionLeft'])
+                    spend_combat_nourishment(character)
                 if copy.amount > 1:
                     unit_weight = (copy.weight / copy.amount).quantize(Decimal('0.1'))
                     copy_model_instance(
@@ -4143,6 +4164,8 @@ class useItem(APIView):
                     if char.inFight:
                         char.actionLeft -= cost
                         char.save(update_fields=["actionLeft"])
+                        if cost:
+                            spend_combat_nourishment(char)
                 messages.success(request, f'Napełniono wodą: {filled_name}.')
                 return redirect(f'/dunnorpg/items/ch{char_id}')
 
@@ -4821,10 +4844,18 @@ class InfoMechanics(InfoBook):
 
         book = BeautifulSoup(book_html, 'html.parser')
         if contents:
-            context['contents_entries'] = [
+            entries = [
                 {'id': heading['id'], 'title': heading.get_text()}
                 for heading in book.find_all('h2', id=True, recursive=False)
             ]
+            alphabet = 'aąbcćdeęfghijklłmnńoópqrsśtuvwxyzźż'
+            sort_weights = str.maketrans({
+                letter: chr(position)
+                for position, letter in enumerate(alphabet, start=ord('a'))
+            })
+            context['contents_entries'] = sorted(
+                entries, key=lambda entry: normalize('NFC', entry['title'].casefold()).translate(sort_weights),
+            )
         else:
             heading = book.find('h2', id=chapter, recursive=False)
             if heading is None:
