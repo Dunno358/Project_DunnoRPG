@@ -528,15 +528,13 @@ style="width: 98%; z-index: 20; margin-left: 0.1rem !important; margin-top: -1re
                     <input type="number" name="range" min="0" class="form-control">
                 </label>
             </fieldset>
-            <label class="d-block mb-2">
-                <input type="checkbox" class="form-check-input me-1" name="use_balance" checked onchange="updateMagicBalance(this.form)">
-                Zastosuj bilans przewag
-            </label>
+            <p class="mb-2">Bilans jest stosowany automatycznie po wpisaniu parametrów. Przy 2 punktach wpisz sumę dwóch K6.</p>
             <input type="hidden" name="advantage_used" value="0">
             <label id="magic-skill-advantage" class="mb-2" hidden>
                 <span id="magic-skill-advantage-label"></span>
                 <input type="number" name="advantage_roll" min="1" class="form-control">
             </label>
+            <div id="magic-skill-effect-dice"></div>
             <p id="magic-skill-error" class="mb-0 mt-2 text-warning" role="alert"></p>
         </div>
         <div class="dice-input-actions d-flex gap-2 p-2 bg-dark border-top border-primary">
@@ -1699,19 +1697,21 @@ function updateMagicCalculator(form){
 function updateMagicBalance(form){
     const hasValues = form.elements.use_calculator.checked &&
         ['damage', 'ap', 'range'].some(name => form.elements[name].value !== '')
-    const balance = form.elements.use_balance
-    const used = hasValues && balance.checked ? getAttackAdvantage() : 0
+    const used = hasValues ? getAttackAdvantage() : 0
     const roll = form.elements.advantage_roll
     const sides = Math.abs(used) === 1 ? 6 : 12
     if(Number(form.elements.advantage_used.value) !== used){ roll.value = '' }
-    balance.disabled = !hasValues
     form.elements.advantage_used.value = used
     document.getElementById('magic-skill-advantage').hidden = !used
     document.getElementById('magic-skill-advantage-label').textContent =
-        `${used < 0 ? 'Utrudnienie' : 'Przewaga'} K${sides}`
+        `${used < 0 ? 'Utrudnienie' : 'Przewaga'}: ${Math.abs(used) === 2 ? '2K6 (suma)' : 'K6'}`
     roll.disabled = !used
     roll.required = Boolean(used)
+    roll.min = Math.max(1, Math.abs(used))
     roll.max = sides
+    const effectDice = document.getElementById('magic-skill-effect-dice')
+    effectDice.hidden = !hasValues
+    effectDice.querySelectorAll('input').forEach(input => { input.disabled = !hasValues })
 }
 
 function openMagicSkill(button){
@@ -1727,6 +1727,7 @@ function openMagicSkill(button){
     document.getElementById('magic-skill-bonuses').textContent = intEmpowerment
     document.getElementById('magic-skill-error').textContent = ''
     document.getElementById('magic-skill-execute').disabled = false
+    renderEffectDisadvantageRolls(document.getElementById('magic-skill-effect-dice'))
     updateMagicCalculator(form)
     dialog.showModal()
 }
@@ -1773,7 +1774,7 @@ async function submitMagicSkill(event){
         if(data.values.damage !== undefined){ parts.push(`Obrażenia ${data.values.damage}`) }
         if(data.values.ap !== undefined){ parts.push(`AP ${data.values.ap}%`) }
         if(data.values.range !== undefined){ parts.push(`Zasięg ${data.values.range}`) }
-        if(data.modifier){ parts.push(`Wynik rzutu z bilansu ${formatSignedMod(data.modifier)}`) }
+        if(data.modifier){ parts.push(`Bilans i efekty: ${formatSignedMod(data.modifier)}`) }
         const result = document.getElementById('magic-skill-result')
         document.getElementById('magic-skill-result-title').textContent = data.message
         result.textContent = parts.join(' · ')
@@ -1796,7 +1797,8 @@ function updateAttackAdvantage(dodge = false){
     const input = document.getElementById('advantage-dice')
     const sides = Math.abs(used) === 1 ? 6 : 12
     row.classList.toggle('d-none', used === 0)
-    document.getElementById('advantage-dice-label').textContent = `[${used < 0 ? 'Utrudnienie' : 'Przewaga'}] K${sides}:`
+    document.getElementById('advantage-dice-label').textContent = `[${used < 0 ? 'Utrudnienie' : 'Przewaga'} z bilansu] ${Math.abs(used) === 2 ? '2K6 (suma)' : 'K6'}:`
+    input.min = Math.max(1, Math.abs(used))
     input.max = sides
     input.value = ''
     document.getElementById('dice-input').dataset.advantageUsed = used
@@ -1811,13 +1813,18 @@ function getEffectDisadvantageDice(dodge = false){
 
 function renderEffectDisadvantageRolls(container, dodge = false){
     container.replaceChildren()
-    getEffectDisadvantageDice(dodge).forEach((sides, index) => {
+    const advantages = document.getElementsByName('Effects')[0]?.dataset.advantages
+    const rolls = [
+        ...getEffectDisadvantageDice(dodge).map(sides => ({sides, field: 'effect_disadvantage', label: 'Utrudnienie'})),
+        ...(advantages ? advantages.split(',').map(Number) : []).map(sides => ({sides, field: 'effect_advantage', label: 'Przewaga'})),
+    ]
+    rolls.forEach(({sides, field, label}, index) => {
         const inputId = `${container.id}-${index}`
         container.insertAdjacentHTML('beforeend', `
             <div class="row m-0 p-2">
-                <div class="col"><label for="${inputId}">[${sides === 12 ? 'Duże Utrudnienie' : 'Utrudnienie'}] K${sides}:</label></div>
+                <div class="col"><label for="${inputId}">[${label} poza bilansem] K${sides}:</label></div>
                 <div class="col">
-                    <input type="number" name="effect_disadvantage" id="${inputId}" required min="1" max="${sides}"
+                    <input type="number" name="${field}" id="${inputId}" required min="1" max="${sides}"
                         class="w-75 text-center border border-warning bg-gray c-gold rounded p-1 ms-4">
                 </div>
             </div>
@@ -1850,7 +1857,7 @@ function readEffectDisadvantages(body){
     const inputs = [...document.querySelectorAll('#effect-disadvantage-dice input')]
     if(!inputs.every(input => input.reportValidity())){ return null }
     inputs.forEach(input => body.append(input.name, input.value))
-    return inputs.reduce((total, input) => total + Number(input.value), 0)
+    return inputs.reduce((total, input) => total + (input.name === 'effect_advantage' ? -1 : 1) * Number(input.value), 0)
 }
 
 function calculateAttackDamage(dice, strength, bonuses, advantageRoll, ammoModifier, durability){
@@ -1909,8 +1916,8 @@ function renderAttackDetails(attack, hit, critical, saved, finalAp){
     bonus('CEL (z modyfikatorami)', accuracy.accuracy + accuracy.modifier)
     bonus('Efekty', accuracy.effects)
     bonus('Pancerz', -accuracy.armorPenalty)
-    if(attack.used){ bonus(Math.abs(attack.used) === 1 ? 'K6' : 'K12', accuracy.advantageRoll) }
-    bonus('Utrudnienie z efektów', -attack.disadvantage)
+    if(attack.used){ bonus(Math.abs(attack.used) === 1 ? 'K6' : '2K6', accuracy.advantageRoll) }
+    bonus('Przewagi i utrudnienia poza bilansem', -attack.disadvantage)
     lines.push(`Wynik: ${number(hit[1])}`, `Próg trafienia: ${number(hit[2])} (${number(accuracy.baseAccuracy)} z broni${accuracy.penalty ? ` + ${number(accuracy.penalty)} za cel` : ''})`)
     if(accuracy.dice === 20){ lines.push('Naturalne 20: trafienie krytyczne.') }
     if(accuracy.dice === 1){ lines.push('Naturalne 1: krytyczne niepowodzenie.') }
@@ -1920,8 +1927,8 @@ function renderAttackDetails(attack, hit, critical, saved, finalAp){
     bonus('SIŁ', strengthBonus)
     bonus('Klasa', attack.weaponBonus)
     bonus('Przedmioty', attack.amuletBonus)
-    if(attack.used){ bonus(Math.abs(attack.used) === 1 ? 'K6' : 'K12', attack.advantageRoll) }
-    bonus('Utrudnienie z efektów', -attack.disadvantage)
+    if(attack.used){ bonus(Math.abs(attack.used) === 1 ? 'K6' : '2K6', attack.advantageRoll) }
+    bonus('Przewagi i utrudnienia poza bilansem', -attack.disadvantage)
     lines.push(`Suma = ${number(baseDamage)}`)
     if(attack.ammoModifier !== 1){ lines.push(`Amunicja: ${number(baseDamage)}*${number(attack.ammoModifier)}=${number(ammoDamage)}`) }
     lines.push(`Wytrzymałość: ${number(attack.durability * 100)}%*${number(ammoDamage)}=${number(attack.result)}`)
@@ -2072,6 +2079,7 @@ async function showAttackResult(hand, item_id){
     body.set('accuracy_roll', accuracyInput.value)
     body.set('piercing_choice', document.getElementById('critical-piercing-choice').value)
     body.set('advantage_used', used)
+    body.set('advantage_roll', used ? String(Math.abs(advantageRoll)) : '')
     body.set('damages_weapon', attack.damagesWeapon)
     body.set('damage_dealt', hit[0] ? Math.max(0, result) : 0)
     if(ammo){
@@ -2221,6 +2229,7 @@ function gatherParryInfo(hand){
             const body = new FormData(form)
             body.set('weapon_id', weapon.dataset.itemId)
             const penalty = body.getAll('effect_disadvantage').reduce((total, roll) => total + Number(roll), 0)
+                - body.getAll('effect_advantage').reduce((total, roll) => total + Number(roll), 0)
             try{
                 const modal = document.getElementById('dice-input')
                 const response = await fetch(modal.dataset.parryUrl, {
@@ -2230,7 +2239,7 @@ function gatherParryInfo(hand){
                 const data = await response.json()
                 if(!response.ok){ throw new Error(data.error || 'Nie udało się zatwierdzić bloku.') }
                 if(Number.isFinite(block) && penalty){
-                    top.textContent = `Blok: ${Math.max(0, block - penalty)} (${block} − ${penalty})`
+                    top.textContent = `Blok: ${Math.max(0, block - penalty)} (${block} ${formatSignedMod(-penalty)})`
                 }
                 form.remove()
                 await refreshCharacterDetailsData()
@@ -2285,6 +2294,7 @@ async function showParryResult(hand){
     const result = calculateAttackDamage(Number(dice.value), strength, bonuses - disadvantage, advantageRoll, 1, durability)
     body.set('weapon_id', weapon.dataset.itemId)
     body.set('advantage_used', used)
+    body.set('advantage_roll', used ? String(Math.abs(advantageRoll)) : '')
     body.set('damages_weapon', document.getElementById('is-destructible').checked)
     button.disabled = true
     try{
@@ -2314,7 +2324,7 @@ async function showParryResult(hand){
         document.getElementById('attack-details-content').textContent = [
             `${values.damageDice}: ${dice.value}`, `SIŁ: ${Math.floor(strength / 2)}`,
             `Efekty: ${effectBonus}`, `Klasa: ${classBonus}`, `Przedmioty: ${itemBonus}`,
-            `Bilans przewag: ${advantageRoll}`, ...(disadvantage ? [`Utrudnienie z efektów: -${disadvantage}`] : []), `Suma = ${baseBlock}`,
+            `Bilans przewag: ${advantageRoll}`, ...(disadvantage ? [`Przewagi i utrudnienia poza bilansem: ${formatSignedMod(-disadvantage)}`] : []), `Suma = ${baseBlock}`,
             `Wytrzymałość: ${durability * 100}%*${baseBlock}=${result}`, `Wynik: ${result}`,
         ].join('\n')
         document.getElementById('attack-details').open = false
@@ -2359,6 +2369,7 @@ async function showDodgeResult(){
     const advantageRoll = used ? Math.sign(used) * Number(advantage.value) : 0
     const result = roll + agility + modifier + effects + advantageRoll - disadvantage
     body.set('advantage_used', used)
+    body.set('advantage_roll', used ? String(Math.abs(advantageRoll)) : '')
     button.disabled = true
     try{
         const response = await fetch(modal.dataset.dodgeUrl, {
@@ -2387,7 +2398,7 @@ async function showDodgeResult(){
         document.getElementById('attack-critical-result').classList.add('d-none')
         document.getElementById('attack-details-content').textContent = [
             `K20: ${roll}`, `ZRE: ${agility}`, `Modyfikatory ZRE (z pancerzem): ${modifier}`,
-            `Efekty uniku: ${effects}`, `Bilans przewag: ${advantageRoll}`, ...(disadvantage ? [`Utrudnienie z efektów: -${disadvantage}`] : []), `Wynik: ${result}`,
+            `Efekty uniku: ${effects}`, `Bilans przewag: ${advantageRoll}`, ...(disadvantage ? [`Przewagi i utrudnienia poza bilansem: ${formatSignedMod(-disadvantage)}`] : []), `Wynik: ${result}`,
         ].join('\n')
         document.getElementById('attack-details').open = false
         modal.classList.add('d-none')

@@ -6,7 +6,7 @@ from django.utils.text import Truncator
 from DunnoRPG import models
 from DunnoRPG.services.armor import armor_by_durability
 from DunnoRPG.services.character_effects import (
-    READ_BOOKS_EFFECT, active_effects, disadvantage_dice, dodge_disabled, effect_stat_modifier,
+    READ_BOOKS_EFFECT, active_effects, advantage_dice, disadvantage_dice, dodge_disabled, effect_stat_modifier,
     injured_hands, mobility_cap, mobility_penalty, mobility_percent_modifier,
 )
 from django.apps import apps
@@ -851,6 +851,7 @@ def character_mutations(character):
 
 
 register.filter('effectDisadvantageDice', disadvantage_dice)
+register.filter('effectAdvantageDice', advantage_dice)
 register.filter('dodgeDisabled', dodge_disabled)
 register.filter('injuredHands', injured_hands)
 register.filter('mobilityPercentModifier', mobility_percent_modifier)

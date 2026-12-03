@@ -52,7 +52,7 @@ from .services.attack_criticals import resolve_critical
 from .services.armor import armor_by_durability
 from .services.character_effects import (
     READ_BOOKS_EFFECT, active_effects, add_active_effect, adrenaline_percent, apply_body_hit_injury,
-    disadvantage_dice, dodge_disabled, effect_stat_modifier, injured_hands, round_effects,
+    advantage_dice, balance_roll_valid, disadvantage_dice, dodge_disabled, effect_stat_modifier, injured_hands, round_effects,
 )
 
 BOOK_TYPE = 'książka'
@@ -1383,12 +1383,17 @@ class CharacterDetails(DetailView):
         return context 
     
 def valid_disadvantage_rolls(request, character, dodge=False):
-    rolls = request.POST.getlist('effect_disadvantage')
-    dice = disadvantage_dice(character, dodge=dodge)
-    return len(rolls) == len(dice) and all(
-        roll in {str(value) for value in range(1, sides + 1)}
-        for roll, sides in zip(rolls, dice)
-    )
+    for field, dice in (
+        ('effect_disadvantage', disadvantage_dice(character, dodge=dodge)),
+        ('effect_advantage', advantage_dice(character)),
+    ):
+        rolls = request.POST.getlist(field)
+        if len(rolls) != len(dice) or not all(
+            roll in {str(value) for value in range(1, sides + 1)}
+            for roll, sides in zip(rolls, dice)
+        ):
+            return False
+    return True
 
 
 def can_use_held_item(character, equipped, description):
@@ -1419,6 +1424,8 @@ def confirm_parry(request, char_id):
         expected_used = max(-2, min(2, char.advantageBalance))
         if used != expected_used:
             return JsonResponse({'error': 'Bilans przewag zmienił się. Otwórz ponownie formularz parowania.'}, status=409)
+        if not balance_roll_valid(used, request.POST.get('advantage_roll')):
+            return JsonResponse({'error': 'Wpisz wynik K6 lub sumę dwóch K6 z bilansu.'}, status=400)
         char.advantageBalance -= used
         char.save(update_fields=['advantageBalance'])
         spend_combat_nourishment(char)
@@ -1447,6 +1454,8 @@ def confirm_dodge(request, char_id):
         if used != max(-2, min(2, char.advantageBalance)):
             return JsonResponse({'error': 'Bilans przewag zmienił się. Otwórz ponownie formularz uniku.',
                                  'advantageBalance': char.advantageBalance}, status=409)
+        if not balance_roll_valid(used, request.POST.get('advantage_roll')):
+            return JsonResponse({'error': 'Wpisz wynik K6 lub sumę dwóch K6 z bilansu.'}, status=400)
         char.advantageBalance -= used
         char.save(update_fields=['advantageBalance'])
         spend_combat_nourishment(char)
@@ -1492,6 +1501,8 @@ def confirm_attack(request, char_id):
             expected_used = max(-2, min(2, char.advantageBalance))
             if used != expected_used:
                 return JsonResponse({'error': 'Bilans przewag zmienił się. Otwórz ponownie formularz ataku.', 'advantageBalance': char.advantageBalance}, status=409)
+            if not balance_roll_valid(used, request.POST.get('advantage_roll')):
+                raise ValueError('Nieprawidłowy wynik kości bilansu.')
             ammo = None
             ammo_id = request.POST.get('ammo_id')
             if ammo_id:
@@ -3238,7 +3249,7 @@ def execute_magical_skill(request, character, skill, details):
                     if value < 0 or (name == 'ap' and value > 100):
                         raise ValueError
                     values[name] = value
-        use_balance = bool(values) and request.POST.get('use_balance') == 'on'
+        use_balance = bool(values)
         used = int(request.POST.get('advantage_used', 0)) if use_balance else 0
         if use_balance and used != expected:
             return JsonResponse({'error': 'Bilans przewag się zmienił. Sprawdź aktualny rzut.',
@@ -3246,9 +3257,14 @@ def execute_magical_skill(request, character, skill, details):
         modifier = 0
         if used:
             roll = int(request.POST.get('advantage_roll', ''))
-            if not 1 <= roll <= (6 if abs(used) == 1 else 12):
+            if not balance_roll_valid(used, roll):
                 raise ValueError
             modifier = roll if used > 0 else -roll
+        if values:
+            if not valid_disadvantage_rolls(request, character):
+                return JsonResponse({'error': 'Efekty zmieniły się. Otwórz formularz ponownie.'}, status=409)
+            modifier += sum(map(int, request.POST.getlist('effect_advantage')))
+            modifier -= sum(map(int, request.POST.getlist('effect_disadvantage')))
     except (TypeError, ValueError):
         return JsonResponse({'error': 'Sprawdź wpisane wartości i wynik rzutu.'}, status=400)
 

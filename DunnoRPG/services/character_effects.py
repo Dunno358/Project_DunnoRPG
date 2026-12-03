@@ -148,15 +148,36 @@ def adrenaline_percent(character):
 
 
 def disadvantage_dice(character, dodge=False):
-    sides = {'disadvantageAll': 6, 'disadvantageAll-K12': 12}
+    # Keep the old action token compatible, but roll two K6 instead of K12.
+    sides = {'disadvantageAll': [6], 'disadvantageAll-K12': [6, 6], 'disadvantageAll-2K6': [6, 6]}
     dice = [
-        sides[action]
+        die
         for _, _, action in effect_actions(active_effects(character))
         if action in sides
+        for die in sides[action]
     ]
     if dodge and injured_leg_count(character) == 1:
         dice.append(6)
     return dice
+
+
+def advantage_dice(character):
+    sides = {'advantageAll': [6], 'advantageAll-K12': [6, 6], 'advantageAll-2K6': [6, 6]}
+    return [
+        die
+        for _, _, action in effect_actions(active_effects(character))
+        if action in sides
+        for die in sides[action]
+    ]
+
+
+def balance_roll_valid(used, roll):
+    if not used:
+        return True
+    try:
+        return abs(used) <= int(roll) <= 6 * abs(used)
+    except (TypeError, ValueError):
+        return False
 
 
 def round_effects(effects):

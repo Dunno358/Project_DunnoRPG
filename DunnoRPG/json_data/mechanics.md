@@ -13,7 +13,7 @@ Rzuć **K20**. Bez premii próba udaje się, gdy na kości wypadnie **20**. Jeś
 
 W każdej rundzie walki postać ma do dyspozycji pulę akcji. Zwykle zaczyna rundę z **1 akcją**, którą może wydać na jedno działanie za pełną akcję albo na dwa działania po pół akcji. Pół akcji to **0,5 akcji**.
 
-Możesz wykonywać kolejne działania, dopóki pozostała pula pokrywa ich koszt. Jeśli spróbujesz wykonać działanie, na które brakuje Ci akcji, aplikacja wyświetli komunikat. Reakcje i niektóre umiejętności są dostępne również przy **0 akcji**.
+Możesz wykonywać kolejne działania, dopóki pozostała pula pokrywa ich koszt. Jeśli spróbujesz wykonać działanie, na które brakuje Ci akcji, aplikacja wyświetli komunikat. Reakcje **nie kosztują akcji** i są dostępne również przy **0 akcji**, ale wymagają działania, na które postać reaguje. Niektóre umiejętności także są dostępne przy 0 akcji. Szczegóły znajdziesz w rozdziale [Reakcje](../reakcje/).
 
 | Działanie | Koszt |
 | --- | --- |
@@ -33,13 +33,112 @@ Poruszanie się zużywa wyłącznie dostępny ruch. Możesz go wykorzystać w sw
 
 Więcej o zasięgu ruchu i sposobach jego zwiększenia znajdziesz w rozdziale [Mobilność](../mobilnosc/).
 
+## Reakcje
+
+**Reakcja** jest odpowiedzią postaci na jakieś działanie, np. na atak przeciwnika. **Nie kosztuje akcji**, ale nie można jej dowolnie wykonać jako własnego działania w rundzie. Musi wystąpić sytuacja, na którą postać reaguje.
+
+Podstawowe reakcje to **Unik**, **Parowanie** i **Blok tarczą**. Klasy mogą mieć także własne, specjalistyczne reakcje, opisane przy ich umiejętnościach.
+
+### Limit na rundę
+
+Każdą podstawową reakcję możesz wykonać **raz na rundę, osobno**: masz **1 Unik, 1 Parowanie i 1 Blok tarczą**. Wykorzystanie Uniku nie odbiera Parowania ani Bloku. Umiejętności lub inne wyraźnie opisane wyjątki mogą zwiększać liczbę użyć danej reakcji.
+
+Próba zużywa odpowiednią reakcję **także wtedy, gdy się nie powiedzie**. Ochrona sojusznika korzysta z tego samego limitu co ochrona siebie - nie daje dodatkowego użycia.
+
+### Unik
+
+Porównaj wynik uniku z wynikiem Celności ataku:
+
+**K20 + ZRE obrońcy > K20 + CEL atakującego**
+
+Wynik uniku musi być **większy**. Remis oznacza nieudany Unik. Udany Unik pozwala uniknąć obrażeń tego ataku. Uwzględnij odpowiednie modyfikatory, w tym [Przewagę i Utrudnienie](../przewaga-i-utrudnienie/).
+
+### Parowanie
+
+Parujesz **bronią do walki w zwarciu**. Wykonaj rzut na siłę własnego ataku i porównaj go z siłą ataku napastnika. Formularze ataku i parowania w aplikacji wyliczają odpowiednie wartości.
+
+**Siła ataku obrońcy > siła ataku napastnika**
+
+Parowanie udaje się tylko wtedy, gdy Twój wynik jest **większy**. Wtedy powstrzymujesz atak. Przy remisie lub niższym wyniku Parowanie nie zatrzymuje żadnej części obrażeń: **cały atak przechodzi do dalszego rozliczenia obrażeń**.
+
+### Blok tarczą
+
+Porównaj **Blok tarczy** z siłą ataku napastnika. Aby Blok się udał, jego wartość musi być **większa od siły ataku**.
+
+Tarcza zatrzymuje jednak obrażenia do wartości swojego Bloku **również przy przełamaniu obrony**. Do dalszego rozliczenia przechodzi tylko nadwyżka:
+
+**Odejmij Blok tarczy od obrażeń ataku. Jeśli tarcza zatrzyma wszystkie obrażenia, nic nie przechodzi dalej. Jeśli atak jest silniejszy, dalej przechodzi tylko pozostała część obrażeń.**
+
+**Przykład.** Atak zadaje **14 obrażeń**, a tarcza ma **13 Bloku**. Blok zostaje przełamany, ale dalej przechodzi tylko **1 obrażenie**. Przy Parowaniu tej samej siły nieudana obrona przepuściłaby pełne **14 obrażeń**. Dalszą ochronę rozlicz według zasad [Pancerza](../pancerz/) i [trafień](../ataki-w-czesci-ciaa/).
+
+### Reakcje w obronie sojusznika
+
+Możesz zareagować na atak skierowany w sojusznika, jeśli spełniasz warunki zasięgu danej reakcji. Próba zużywa **Twoją reakcję**, tak samo jak przy obronie siebie. Aby ochronić sojusznika, reakcja musi się udać; przy przełamaniu Bloku tarczą nadal zatrzymujesz część obrażeń zgodnie z zasadami tarczy.
+
+- **Parowanie:** atakowany sojusznik musi znajdować się w zasięgu Twojej broni do walki w zwarciu. Przy zasięgu **1 heksa** musi stać obok Ciebie.
+- **Blok tarczą:** obowiązuje taka sama zasada - sojusznik musi znajdować się w zasięgu Twojej tarczy.
+- **Unik:** możesz dobiec do sojusznika i odepchnąć go o **1 heks w stronę przeciwną do Ciebie**. Musisz mieć wystarczająco dużo pozostałego **Ruchu**, aby do niego dotrzeć. Dobiegnięcie zużywa odpowiednią liczbę punktów Ruchu oraz Twoje użycie Uniku. Wykonaj test Uniku, aby rozstrzygnąć, czy ochronisz sojusznika przed atakiem.
+
+**Przykład.** Dobiegnięcie do sojusznika wymaga **2 punktów Ruchu**, a masz jeszcze co najmniej 2. Zużywasz te **2 punkty Ruchu** i swój **Unik**. Twoja postać dobiega do sojusznika, więc po reakcji znajduje się bliżej niego. Odepchnięcie sojusznika następuje o **1 heks od Ciebie**. Sama próba nie gwarantuje uniknięcia obrażeń - musi udać się test Uniku.
+
+## Przewaga i Utrudnienie
+
+**Przewaga** i **Utrudnienie** reprezentują chwilowe okoliczności zwiększające lub zmniejszające skuteczność postaci podczas walki. Tworzą wspólny **Bilans Przewagi i Utrudnień**: każda otrzymana Przewaga zwiększa go o **+1**, a każde otrzymane Utrudnienie zmniejsza go o **-1**.
+
+Przeciwne efekty automatycznie redukują się w stosunku **1:1**. Postać nigdy nie ma w Bilansie jednocześnie aktywnych Przewag i Utrudnień.
+
+- 5 Przewag i 2 Utrudnienia = **3 Przewagi**.
+- 5 Przewag i 5 Utrudnień = **Bilans 0**.
+- 10 Utrudnień i 2 Przewagi = **8 Utrudnień**.
+
+### Automatyczne wykorzystanie Bilansu
+
+Przy najbliższej akcji lub reakcji, do której można zastosować Przewagę lub Utrudnienie, postać automatycznie wykorzystuje **maksymalnie 2 punkty Bilansu**.
+
+| Bilans przed działaniem | Modyfikator rzutu | Zużycie |
+| --- | --- | --- |
+| 1 Przewaga | +K6 | 1 Przewaga |
+| 2 lub więcej Przewag | +2K6 | 2 Przewagi |
+| 1 Utrudnienie | -K6 | 1 Utrudnienie |
+| 2 lub więcej Utrudnień | -2K6 | 2 Utrudnienia |
+
+**2K6 oznacza sumę wyników dwóch kości K6.** Wykorzystane punkty znikają z Bilansu. Gracz ani przeciwnik nie wybiera, czy wykorzystać Bilans ani ile punktów zużyć.
+
+Działania, do których te efekty nie mają zastosowania, **nie zużywają Bilansu**. Przykładowo zwykły ruch nie pozwala pozbyć się Utrudnienia.
+
+Niewykorzystane punkty pozostają na kolejne odpowiednie akcje lub reakcje. Jeśli postać ma **5 Przewag**, najbliższe odpowiednie działanie otrzymuje **+2K6**, a Bilans spada do **3 Przewag**.
+
+### Czas trwania i koniec walki
+
+Punkty Bilansu **nie mają własnego czasu trwania**. Pozostają do wykorzystania, zredukowania przez przeciwny efekt lub zakończenia walki. Po zakończeniu walki **cały Bilans zostaje wyzerowany**.
+
+**Duża Przewaga** oznacza otrzymanie **2 Przewag**, a **Duże Utrudnienie** - otrzymanie **2 Utrudnień**. Korzystają z tego samego Bilansu i nie są osobnym rodzajem punktów.
+
+### Przewagi i Utrudnienia poza Bilansem
+
+Efekty trwale lub jednoznacznie związane z konkretnym działaniem działają wyłącznie w opisanych warunkach, np.:
+
+- „Przewaga do pierwszego ataku wręcz w walce.”
+- „Przewaga do ataków wykonywanych pięściami.”
+- „Utrudnienie do strzałów na daleki dystans.”
+
+Takie efekty **nie trafiają do uniwersalnego Bilansu**, chyba że opis wyraźnie mówi o **otrzymaniu Przewagi lub Utrudnienia**. Dotyczy to zarówno warunków pilnowanych przez gracza, jak i Przewag lub Utrudnień dodawanych jako aktywne efekty postaci. Ich zastosowanie i czas trwania wynikają z opisu.
+
+Przewagi i Utrudnienia spoza Bilansu doliczasz **niezależnie od wyniku Bilansu i jego limitu 2 punktów**. Nie usuwają punktów z Bilansu. Każda taka Przewaga daje **+K6**, a Utrudnienie **-K6**; duży efekt odpowiada dwóm takim kościom.
+
+**Przykład.** Bilans zapewnia **2 Przewagi**, a postać ma dodatkową Przewagę do ataków pięściami. Atak pięściami otrzymuje łącznie **+3K6**, ale z Bilansu znikają tylko **2 punkty**. Jeśli zamiast dodatkowej Przewagi postać ma niezależne Utrudnienie, rzut otrzymuje **+2K6 - K6**, a Bilans nadal zużywa 2 Przewagi.
+
+### Skrót mechaniki
+
+**Przewaga = +1 do Bilansu. Utrudnienie = -1 do Bilansu.** Przeciwne punkty redukują się automatycznie. Najbliższa odpowiednia akcja lub reakcja zużywa maksymalnie 2 punkty i otrzymuje **±K6 lub ±2K6**. Reszta pozostaje na później, a Bilans zeruje się po walce. Efekty przypisane do konkretnych działań i niezależne efekty postaci rozliczasz dodatkowo, zgodnie z ich opisami.
+
 ## Mobilność
 
 ### Ruch podstawowy
 
 W swojej turze możesz poruszyć się bez wydawania akcji. Bazowy ruch wynosi **4 heksy**, a dla **Juggernauta 3 heksy**.
 
-Zręczność (ZRE) po modyfikatorach wpływa na zasięg ruchu. Aplikacja dzieli ją przez 2, zaokrągla wynik w dół i dodaje go do ruchu. Przykładowo **ZRE 4** daje **+2 heksy**, a **ZRE −1** skraca ruch o **1 heks**. Na wynik wpływają też modyfikatory Mobilności, np. z rasy lub aktywnych efektów.
+Zręczność (ZRE) po modyfikatorach wpływa na zasięg ruchu. Aplikacja dzieli ją przez 2, zaokrągla wynik w dół i dodaje go do ruchu. Przykładowo **ZRE 4** daje **+2 heksy**, a **ZRE -1** skraca ruch o **1 heks**. Na wynik wpływają też modyfikatory Mobilności, np. z rasy lub aktywnych efektów.
 
 ### Przyspieszenie i sprint
 
@@ -88,7 +187,16 @@ Po wypiciu niektórych napojów lub mikstur w Ekwipunku zostaje **Pusta butelecz
 
 ### Umiejętności przedmiotów
 
-Niektóre przedmioty dają dostęp do umiejętności, dopóki są założone. Aby skorzystać z umiejętności broni, trzymaj ją w ręce. Przeniesienie jej do Ekwipunku lub na pas odbiera dostęp do umiejętności nadawanej przez tę broń.
+Przedmioty mogą **nadawać nowe umiejętności lub ulepszać umiejętności postaci niezależnie od jej klasy**. Korzyść działa tak długo, jak przedmiot znajduje się we właściwym miejscu:
+
+- **Pancerz** musi być założony na ciało.
+- **Broń** musi być trzymana w slocie ręki.
+
+Przeniesienie przedmiotu na pas lub do Ekwipunku odbiera dostęp do nadawanej przez niego umiejętności albo jej ulepszenia. Umiejętność poznana przez postać niezależnie od przedmiotu pozostaje dostępna na swoim zwykłym poziomie.
+
+**Przykład.** Różdżka nadająca **Kulę ognia na 2. poziomie** pozwala używać tego czaru nawet **berserkerowi**, dopóki trzyma ją w slocie ręki. Po przełożeniu różdżki na pas lub do Ekwipunku berserker traci dostęp do czaru nadawanego przez różdżkę.
+
+Umiejętność z przedmiotu ma **taką samą liczbę ładunków jak ta sama umiejętność na tym samym poziomie zdobyta w zwykły sposób**. Schowanie przedmiotu i ponowne założenie go lub wzięcie do ręki **nie odnawia ładunków**. Ponownie udostępniona umiejętność zachowuje liczbę pozostałych użyć; ładunki odnawiają się według zwykłych zasad danej umiejętności.
 
 Po wykorzystaniu jednorazowej właściwości przedmiotu możesz kliknąć jej opis na karcie postaci, aby go przekreślić. Ponowne kliknięcie przywraca opis. To znacznik na otwartej karcie postaci, który znika po jej odświeżeniu.
 
@@ -98,7 +206,11 @@ Po wykorzystaniu jednorazowej właściwości przedmiotu możesz kliknąć jej op
 
 Im bardziej zużyta broń, tym mniej obrażeń zadaje. Aplikacja oblicza obrażenia ataku, następnie mnoży wynik przez aktualny procent Wytrzymałości broni i zaokrągla w dół.
 
-**Przykład.** Jeśli atak daje 12 obrażeń przed uwzględnieniem Wytrzymałości, broń w stanie **75%** zada **9 obrażeń**.
+**Procent Wytrzymałości = obecna Wytrzymałość ÷ maksymalna Wytrzymałość × 100%**
+
+**Obrażenia po zużyciu broni = obrażenia ataku × obecna Wytrzymałość ÷ maksymalna Wytrzymałość**, z zaokrągleniem końcowego wyniku w dół.
+
+**Przykład.** Broń mająca **63% Wytrzymałości** zadaje **63% obrażeń**, które zadałaby w pełnym stanie. Jeśli atak przed uwzględnieniem zużycia daje **100 obrażeń**, po przeliczeniu zada **63 obrażenia**. Atak za **12 obrażeń** bronią w stanie **75%** zada **9 obrażeń**.
 
 ### Poziom broni
 
@@ -128,6 +240,27 @@ O przeznaczeniu przedmiotu decyduje miejsce wskazane na jego karcie. Przykładow
 Kategorie wagowe od najlżejszej do najcięższej to **Lekkie**, **Lekkie+**, **Średnie**, **Średnie+** i **Ciężkie**. Klasa wyznacza najwyższą kategorię, jaką postać może nosić na głowie, torsie, rękach i nogach. Jeśli limit klasy to **Średnie**, możesz założyć również pancerz Lekki lub Lekki+.
 
 Elementy pancerza mają też tiery **T1–T6**. Waga założonego pancerza wlicza się do udźwigu i wpływa na kary do Zręczności (ZRE) i Celności (CEL). Szczegóły są w rozdziale [Udźwig](../udzwig/).
+
+### Wytrzymałość a ochrona
+
+Każdy element pancerza ma własną Wytrzymałość. Jego maksymalna wartość wynosi:
+
+**Maksymalna Wytrzymałość = bazowy Pancerz elementu × 50**
+
+Element dający **5 Pancerza** ma więc **250 maksymalnej Wytrzymałości**. Dopóki Wytrzymałość jest większa od zera, aktualną ochronę obliczasz następująco:
+
+**Aktualny Pancerz = zaokrąglenie w dół(obecna Wytrzymałość ÷ 50) + 1**, najwyżej do bazowej wartości Pancerza elementu. Przy **0 Wytrzymałości** element daje **0 Pancerza**.
+
+| Obecna Wytrzymałość elementu o bazowym Pancerzu 5 | Aktualny Pancerz |
+| --- | --- |
+| 200–250 | 5 |
+| 150–199 | 4 |
+| 100–149 | 3 |
+| 50–99 | 2 |
+| 1–49 | 1 |
+| 0 | 0 |
+
+**Przykład.** Pancerz o maksymalnej Wytrzymałości **250** i obecnej **123** daje **3 Pancerza**. Jego ochrona spadnie do **2 Pancerza**, gdy Wytrzymałość spadnie poniżej **100**. Każdy element przeliczaj osobno według jego aktualnego stanu.
 
 ### Naprawa
 
@@ -261,7 +394,7 @@ Potwierdzony atak, parowanie, unik, blok tarczą, przeładowanie, użycie umiej�
 
 ### Głód i pragnienie
 
-Przy **20% lub mniej** Nasycenia postać odczuwa **Głód**, a przy **20% lub mniej** Napojenia odczuwa **Pragnienie**. Każdy z tych stanów daje jedno dodatkowe **Utrudnienie (−K6)** do testów akcji i reakcji. Jeśli oba występują naraz, odejmij wyniki **dwóch K6**. Stan ustępuje po podniesieniu odpowiedniego wskaźnika powyżej 20%. W pozostałych testach poza formularzem ataku lub reakcji uwzględnij te kości przy stole.
+Przy **20% lub mniej** Nasycenia postać odczuwa **Głód**, a przy **20% lub mniej** Napojenia odczuwa **Pragnienie**. Każdy z tych stanów daje jedno dodatkowe **Utrudnienie (-K6)** do testów akcji i reakcji. Jeśli oba występują naraz, odejmij wyniki **dwóch K6**. Stan ustępuje po podniesieniu odpowiedniego wskaźnika powyżej 20%. W pozostałych testach poza formularzem ataku lub reakcji uwzględnij te kości przy stole.
 
 Jeśli wskaźnik miałby spaść poniżej zera, zostaje na zerze, a brakujące punkty odejmujesz od PŻ. **Przykład.** Masz 2% Napojenia i tracisz 5 punktów. Napojenie spada do zera, a postać traci 3 PŻ.
 
@@ -415,6 +548,42 @@ W walce wejście na przeszkodę o wysokości własnej postaci kosztuje **cały r
 
 Poza walką Niebywała zręczność daje Przewagę do wspinania i balansowania.
 
+## Ucieczka i pościg
+
+Ucieczkę i pościg można rozegrać na **dwa sposoby**: przez serię testów statystyk albo na planszy.
+
+### Standard - testy statystyk
+
+Uciekający i goniący wykonują kolejne przeciwstawne testy:
+
+**K20 + ZRE + stosowne modyfikatory**
+
+Liczba testów oraz liczba wygranych potrzebnych uciekającemu do ucieczki **zależą od sytuacji**.
+
+Gdy goniący uzyska **wyższy wynik** od uciekającego, obie postacie wykonują **test powalenia**:
+
+- **Goniący:** K20 + SIŁ + stosowne modyfikatory.
+- **Uciekający:** K20 + SIŁ + stosowne modyfikatory, z **Utrudnieniem do tego testu (-K6)**.
+
+Jeśli goniący wygra także test powalenia, **łapie uciekającego**. Samo wygranie testu ZRE nie wystarcza do złapania. Jeśli próba powalenia się nie powiedzie, pościg trwa dalej. Uciekający ucieka, gdy wygra wymaganą w danej sytuacji liczbę testów.
+
+W tym sposobie pościgu wykonujesz **wyłącznie testy statystyk**. Nie możesz używać aktywnych umiejętności postaci. Możesz natomiast korzystać z **umiejętności biernych**, np. **+K6 do testów związanych z Siłą**. Opis premii nie musi dosłownie wymieniać danej sytuacji. Szukaj pomysłowych zastosowań swoich umiejętności - jeśli potrafisz uzasadnić, jak pomagają w działaniu postaci, możesz dzięki nim zyskać przewagę.
+
+### Plansza - ruch i zasady walki
+
+Jeśli rozgrywacie pościg jako osobną sytuację, uciekający i goniący zaczynają na początku planszy. **Plansza może być pusta** - nie musi mieć narysowanego terenu ani przeszkód. W takim pościgu **najpierw rusza się uciekający, a potem goniący**.
+
+Jeśli przeciwnik zacznie uciekać **w trakcie walki**, kontynuujecie ją normalnie, **w dotychczasowej kolejności tur**. Uciekający rusza z pola, na którym właśnie stał. Postać, która chce go gonić, także zaczyna ze swojego aktualnego pola. Nie przestawiacie postaci na początek planszy ani nie ustawiacie od nowa kolejności tur.
+
+Obie postacie działają **tak jak podczas walki**. Mogą wydawać akcje na **przyspieszenie lub sprint**, korzystać z broni i używać umiejętności. Dotyczy to zarówno goniącego, jak i uciekającego. Koszty akcji i zasięgi ruchu opisują rozdziały [Akcje i półakcje w walce](../akcje-i-poakcje-w-walce/) oraz [Mobilność](../mobilnosc/).
+
+- **Złapanie:** wystarczy, że goniący **wejdzie na heks zajmowany przez uciekającego**.
+- **Ucieczka:** uciekający musi **przebyć całą długość planszy**, nie dając się złapać.
+
+W trakcie takiego pościgu można próbować uszkodzić kończyny przeciwnika, zatrzymać go umiejętnością albo go zabić. Stosuj zwykłe zasady ataków, reakcji, obrażeń i efektów.
+
+Ten sposób przyda się szczególnie wtedy, gdy przeciwnik **zacznie uciekać w trakcie walki**, ale można go używać również w innych sytuacjach pościgu.
+
 ## Przewagi i utrudnienia terenowe
 
 ### Różnica wysokości
@@ -474,7 +643,7 @@ Każda postać może przeczytać **jedną książkę na rozdział kampanii**. W 
 
 Gdy używasz umiejętności magicznej, odejmij od bazowej Inteligencji (INT) postaci minimum INT wymagane na używanym poziomie umiejętności. Dodatnia różnica to **Nadwyżka INT**. Po kliknięciu **Użyj** aplikacja pokazuje opis bieżącego poziomu i podpowiada bonusy, jeśli postać przewyższa wpisane wymaganie INT.
 
-W formularzu możesz wpisać obrażenia, AP i zasięg. Jeśli wpiszesz przynajmniej jeden parametr, możesz użyć bilansu przewag. Przy wpisanych obrażeniach aplikacja uwzględni w nich wynik K6 lub K12. Bez parametrów **Wykonaj** zużywa użycie i pokazuje krótkie powiadomienie. Wzmocnienie z Nadwyżki INT wybierasz i rozliczasz przy stole.
+W formularzu możesz wpisać obrażenia, AP i zasięg. Jeśli wpiszesz przynajmniej jeden parametr, aplikacja automatycznie wykorzysta maksymalnie 2 punkty Bilansu Przewagi i Utrudnień. Przy 1 punkcie wpisz wynik K6, a przy 2 punktach sumę dwóch K6. Niezależne Przewagi i Utrudnienia z aktywnych efektów mają osobne rzuty. Przy wpisanych obrażeniach aplikacja uwzględni w nich łączny modyfikator. Bez parametrów **Wykonaj** zużywa użycie i pokazuje krótkie powiadomienie; odpowiedni rzut i Bilans rozlicz przy stole. Wzmocnienie z Nadwyżki INT wybierasz i rozliczasz przy stole.
 
 ### Siła wzmocnienia
 
@@ -494,7 +663,7 @@ Zastosuj jeden bonus pasujący do głównego efektu zaklęcia. Poniższe wartoś
 | Główny efekt zaklęcia | Lekkie | Średnie | Duże | Potężne |
 | --- | --- | --- | --- | --- |
 | Obrażenia | +K4 | +K6 | +K8 | +K10 |
-| Kontrola, klątwa lub iluzja | −1 do obrony | −2 do obrony | −3 do obrony | −4 do obrony |
+| Kontrola, klątwa lub iluzja | -1 do obrony | -2 do obrony | -3 do obrony | -4 do obrony |
 | Bariera lub ochrona | +2 | +K4 | +K6 | +K8 |
 | Leczenie | +1 PŻ | +K4 PŻ | +K6 PŻ | +K8 PŻ |
 | Ruch lub zasięg | +1 heks | +2 heksy | +3 heksy | +4 heksy |
@@ -543,8 +712,8 @@ Do limitu doliczają się premie do udźwigu, np. z torby lub wierzchowca. Jeśl
 
 | SIŁ | Udźwig bez dodatkowych premii |
 | --- | --- |
-| −3 | 10 kg |
-| −1 | 22,5 kg |
+| -3 | 10 kg |
+| -1 | 22,5 kg |
 | 0 | 30 kg |
 | 1 | 37,5 kg |
 | 2 | 45 kg |
@@ -558,12 +727,12 @@ Dodatkowy udźwig mogą zapewnić wierzchowiec (także poza slotem wierzchowca),
 
 Aplikacja oblicza kary z wagi założonego pancerza (w tym hełmu, rękawic i butów), amuletu i przedmiotów przy pasie. Przedmioty w rękach i przedmiot w slocie akcesoriów liczą się wyłącznie do łącznej wagi.
 
-- **−1 ZRE** za każde pełne **6 kg**.
-- **−1 CEL** za każde pełne **15 kg**.
+- **-1 ZRE** za każde pełne **6 kg**.
+- **-1 CEL** za każde pełne **15 kg**.
 
 Niektóre klasy mają własne modyfikatory tych kar.
 
-**Przykład.** Twój pancerz i przedmioty przy pasie ważą 18 kg, a broń w ręku waży 2 kg. Do udźwigu liczy się **20 kg**. Bez modyfikatorów klasy kary od **18 kg** wynoszą **−3 ZRE** i **−1 CEL**.
+**Przykład.** Twój pancerz i przedmioty przy pasie ważą 18 kg, a broń w ręku waży 2 kg. Do udźwigu liczy się **20 kg**. Bez modyfikatorów klasy kary od **18 kg** wynoszą **-3 ZRE** i **-1 CEL**.
 
 ## Handel
 
