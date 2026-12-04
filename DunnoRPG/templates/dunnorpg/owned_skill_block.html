@@ -1,4 +1,5 @@
 {% load filters %}
+{% load l10n %}
 
 <div class='w-100 bg-gray bg-gradient border border-warning rounded m-0 p-2 mt-2 mb-1' data-skill-card>
     <div class="row m-0 p-0 align-items-center">
@@ -44,7 +45,16 @@
             {% endif %}
         </div>
         <div class="col-3 m-0 p-0 text-center border-start border-warning">
-            {% if skill.is_magical %}
+            {% if skill.is_offensive %}
+                <button type="button" class="btn btn-sm w-75 fw-bold {% if skill.max_uses == None or skill.max_uses == 1000 or skill.uses_left > 0 %}btn-success{% else %}btn-danger{% endif %}"
+                        data-skill-use-button data-skill-id="{{ skill.id|unlocalize }}" data-skill-name="{{ skill.skill }}" data-skill-level="{{ skill.level|unlocalize }}"
+                        data-cost="{{ skill.use_cost|unlocalize }}" data-uses-left="{{ skill.uses_left|unlocalize }}" data-max-uses="{{ skill.max_uses|default_if_none:''|unlocalize }}"
+                        data-trigger-attack="{{ skill.trigger_attack|yesno:'true,false,false' }}" data-use-ammo="{{ skill.use_ammo|yesno:'true,false,false' }}"
+                        data-range="{{ skill.range|default_if_none:''|unlocalize }}" data-dice="{{ skill.dice|default_if_none:'' }}" data-ap="{{ skill.ap|default_if_none:''|unlocalize }}"
+                        data-needed-acc="{{ skill.needed_acc|default_if_none:''|unlocalize }}" data-effects="{{ skill.effects|default_if_none:'' }}"
+                        data-damage-type="{{ skill.dmg_type|default_if_none:'' }}"
+                        data-int-empowerment="{{ skill.int_empowerment }}" onclick="openSkillAttack(this)">Użyj</button>
+            {% elif skill.is_magical %}
                 <button type="button" class="btn btn-sm w-75 fw-bold {% if skill.max_uses == None or skill.uses_left > 0 %}btn-success{% else %}btn-danger{% endif %}"
                         data-skill-use-button data-skill-name="{{ skill.skill }}" data-skill-level="{{ skill.level }}"
                         data-int-empowerment="{{ skill.int_empowerment }}" data-use-url="use-skill/{{ skill.id }}"
@@ -61,18 +71,21 @@
         {% if skill.use_cost != None %}
             <div class="col m-0 p-0 text-center">Koszt: {{ skill.use_cost }}</div>
         {% endif %}
-        {% if skill.range %}
+        {% if skill.range != None %}
             <div class="col m-0 p-0 text-center border-start border-warning">Zasięg: {{ skill.range }}</div>
         {% endif %}
-        {% if skill.required_cel %}
-            <div class="col m-0 p-0 text-center border-start border-warning">CEL: {{ skill.required_cel }}</div>
+        {% if skill.needed_acc != None %}
+            <div class="col m-0 p-0 text-center border-start border-warning">CEL: {{ skill.needed_acc }}</div>
         {% endif %}
         {% if skill.dice %}
             <div class="col m-0 p-0 text-center border-start border-warning">{{ skill.dice }}</div>
         {% endif %}
-        {% if skill.ap %}
+        {% if skill.ap != None %}
             <div class="col m-0 p-0 text-center border-start border-warning">AP: {{ skill.ap }}</div>
         {% endif %}
     </div>
+    {% if skill.effects %}
+        <div class="text-center text-white-50 mt-1">Efekty: {{ skill.effects|itemSkillWithLinks }}</div>
+    {% endif %}
     </div>
 </div>

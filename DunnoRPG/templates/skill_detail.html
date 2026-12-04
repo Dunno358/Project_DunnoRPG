@@ -57,6 +57,7 @@ style="width: 98%; z-index: 6; margin-left: 0.22rem !important; margin-top: -8re
 <div class='container'>
     <div class='row ms-3 me-3'>
         <div class='col c-gold fst-italic bg-gray opacity-75 border border-warning rounded text-center' style='font-size: 115%;'>
+            {% if skill.type %}<div class="fw-bold">{{ skill.type }}</div>{% endif %}
             <p>{{ skill.desc }}</p>
         </div>
     </div>
@@ -74,7 +75,7 @@ style="width: 98%; z-index: 6; margin-left: 0.22rem !important; margin-top: -8re
     <div class='row'>
         {% for level in levels %}
             <div class='mt-1 col c-gold rounded text-center p-0'>
-                <button id='{{ level.level }}_btn' onclick='show(this)' type='button' class='fw-bold btn btn-dark btn-lg btn-outline-warning'>{{ level.level }}</button>
+                <button data-level-button aria-controls="{{ level.level }}" onclick="show(this)" type="button" class="fw-bold btn btn-dark btn-lg btn-outline-warning">{{ level.level }}</button>
             </div>        
         {% endfor %}
     </div>
@@ -103,30 +104,38 @@ style="width: 98%; z-index: 6; margin-left: 0.22rem !important; margin-top: -8re
                     {% endif %}
                 </div>
 
-                {% if skill.range %}
+                {% if level.range != None %}
                     <div class='txt-shadow col-6 c-gold fst-italic fw-bold rounded text-center p-1' style='font-size: 155%;'>
-                        <p style="--bs-bg-opacity: .7;" class='bg-dark rounded border border-warning'><span class='opacity-100'>Zasięg:<br>{{ skill.range }}</span></p>
+                        <p style="--bs-bg-opacity: .7;" class='bg-dark rounded border border-warning'><span class='opacity-100'>Zasięg:<br>{{ level.range }}</span></p>
                     </div>
                 {% endif %}
 
-                {% if skill.requiredCel %}
+                {% if level.needed_acc != None %}
                     <div class='txt-shadow col-6 c-gold fst-italic fw-bold rounded text-center p-1' style='font-size: 155%;'>
-                        <p style="--bs-bg-opacity: .7;" class='bg-dark rounded border border-warning'><span class='opacity-100'>Wym. CEL:<br>{{ skill.requiredCel }}</span></p>
+                        <p style="--bs-bg-opacity: .7;" class='bg-dark rounded border border-warning'><span class='opacity-100'>Wym. CEL:<br>{{ level.needed_acc }}</span></p>
                     </div>
                 {% endif %}
 
-                {% if skill.dice %}
+                {% if level.dice %}
                     <div class='txt-shadow col-6 c-gold fst-italic fw-bold rounded text-center p-1' style='font-size: 155%;'>
-                        <p style="--bs-bg-opacity: .7;" class='bg-dark rounded border border-warning'><span class='opacity-100'>Kość:<br>{{ skill.dice }}</span></p>
+                        <p style="--bs-bg-opacity: .7;" class='bg-dark rounded border border-warning'><span class='opacity-100'>{% if level.trigger_attack %}Bonus do kości{% else %}Kość{% endif %}<br>{{ level.dice }}</span></p>
                     </div>
                 {% endif %}
 
-                {% if skill.ap %}
+                {% if level.ap != None %}
                     <div class='txt-shadow col-6 c-gold fst-italic fw-bold rounded text-center p-1' style='font-size: 155%;'>
-                        <p style="--bs-bg-opacity: .7;" class='bg-dark rounded border border-warning'><span class='opacity-100'>AP:<br>{{ skill.ap }}%</span></p>
+                        <p style="--bs-bg-opacity: .7;" class='bg-dark rounded border border-warning'><span class='opacity-100'>{% if level.trigger_attack %}Bonus do AP{% else %}AP{% endif %}<br>{{ level.ap }}%</span></p>
+                    </div>
+                {% endif %}
+                {% if level.dmg_type %}
+                    <div class='txt-shadow col-6 c-gold fst-italic fw-bold rounded text-center p-1' style='font-size: 155%;'>
+                        <p style="--bs-bg-opacity: .7;" class='bg-dark rounded border border-warning'><span class='opacity-100'>Typ obrażeń<br>{{ level.dmg_type }}</span></p>
                     </div>
                 {% endif %}
             </div>
+            {% if level.effects %}
+                <p class="text-center c-gold">Efekty: {{ level.effects|textWithDefinitionStandard }}</p>
+            {% endif %}
 
             <div class='row c-gold text-center txt-shadow'>
                 <h2>Wymagane Statystyki:</h2>
@@ -153,23 +162,13 @@ style="width: 98%; z-index: 6; margin-left: 0.22rem !important; margin-top: -8re
     document.getElementById('tb-skills').classList.add('btn-outline-primary')
     const classUrls = {{ skill.restrictions|classUrlsJson }}
 
-    function show(btn) {
-            var lvls = ['level1','level2','level3','level4']
-            element = document.getElementById(btn.innerHTML)
-            for (let i = 0; i < lvls.length; i++){
-                console.log(lvls[i])
-                if(btn.innerHTML==lvls[i]){
-                    element.classList.remove("d-none");
-                    btn.classList.remove('btn-outline-warning')
-                    btn.classList.add('btn-outline-primary')                      
-                }
-                else{
-                    document.getElementById(lvls[i]).classList.add('d-none')
-                    console.log(document.getElementById(lvls[i]))
-                    document.getElementById(`${lvls[i]}_btn`).classList.remove('btn-outline-primary')
-                    document.getElementById(`${lvls[i]}_btn`).classList.add('btn-outline-warning')
-                }
-            }
+    function show(button){
+        document.querySelectorAll('[data-level-button]').forEach(levelButton => {
+            const selected = levelButton === button
+            document.getElementById(levelButton.getAttribute('aria-controls')).classList.toggle('d-none', !selected)
+            levelButton.classList.toggle('btn-outline-warning', !selected)
+            levelButton.classList.toggle('btn-outline-primary', selected)
+        })
     }
 
     function showInfoCard(title, text){

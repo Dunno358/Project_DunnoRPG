@@ -428,6 +428,13 @@ def is_weapon_item(item):
     return category == "weapon" or category.startswith("weapon_")
 
 
+def is_attack_ammo(name, description):
+    return (
+        bool(description and (description.category == 'ammo' or (description.type or '').lower() == 'amunicja'))
+        or any(word in name.lower() for word in ('pocisk', 'strzała', 'bełt'))
+    )
+
+
 def attack_action_cost(item):
     light_or_medium_bow = (
         (item.type or "").strip().lower() == "bow"
@@ -1240,8 +1247,7 @@ class CharacterDetails(DetailView):
         ammo_descriptions = {item.name: item for item in models.Items.objects.filter(name__in=eq_items.values_list('name', flat=True))}
         for item in eq_items:
             description = ammo_descriptions.get(item.name)
-            is_ammo = description and (description.category == 'ammo' or (description.type or '').lower() == 'amunicja')
-            if is_ammo or any(word in item.name.lower() for word in ('pocisk', 'strzała', 'bełt')):
+            if is_attack_ammo(item.name, description):
                 item.attack_ammo_type = (description.ammo_type or '').strip().lower() if description else ''
                 item.attack_dmg_modifier = description.dmgModifier if description else 1
                 item.attack_ap = description.AP if description else 0
@@ -1256,27 +1262,29 @@ class CharacterDetails(DetailView):
             chosen_class = {}
 
         for skill in skills:
-            skill_description = models.Skills_Decs.objects.all().filter(name=skill['skill']).order_by('category').values()[0]
-            skill['original_id'] = skill_description['id']
-            skill['original_desc'] = skill_description['desc']
-            skill['level_desc'] = skill_description[f"level{skill['level']}"]
-            skill['max_uses'] = skill_description[f"useslvl{skill['level']}"]
-            skill['use_cost'] = skill_description['use_cost']
-            skill['range'] = skill_description['range']
-            skill['required_cel'] = skill_description['requiredCel']
-            skill['dice'] = skill_description['dice']
-            skill['ap'] = skill_description['ap']
-            skill['is_magical'] = (skill_description['category'] or '').lower() == 'magical'
+            skill_description = models.Skills_Decs.objects.filter(name=skill['skill']).order_by('category', 'pk').first()
+            if skill_description is None:
+                continue
+            level = skill['level']
+            skill.update(skill_description.attack_parameters(level))
+            skill['original_id'] = skill_description.pk
+            skill['original_desc'] = skill_description.desc
+            skill['level_desc'] = getattr(skill_description, f'level{level}', '')
+            skill['max_uses'] = getattr(skill_description, f'useslvl{level}', None)
+            skill['use_cost'] = skill_description.use_cost
+            skill['is_offensive'] = skill_description.is_offensive
+            category = (skill_description.category or '').strip().casefold()
+            skill['is_magical'] = category == 'magical'
             if skill['is_magical']:
                 skill['int_empowerment'] = magical_skill_empowerment(
-                    chosen, skill['level'], skill_description.get(f"reqs{skill['level']}"),
+                    chosen, level, getattr(skill_description, f'reqs{level}', None),
                 )
                 skillsMagical.append(skill)
-            elif skill_description['category'].lower() == 'melee': 
+            elif category == 'melee':
                 skillsMelee.append(skill)
-            elif skill_description['category'].lower() == 'range': 
+            elif category == 'range':
                 skillsRange.append(skill)
-            elif skill_description['category'].lower() == 'agility': 
+            elif category == 'agility':
                 skillsAgility.append(skill)
             else: 
                 skillsOther.append(skill)
@@ -1475,18 +1483,44 @@ def confirm_attack(request, char_id):
             return JsonResponse({'error': 'Brak dostępu do postaci.'}, status=403)
         if not valid_disadvantage_rolls(request, char):
             return JsonResponse({'error': 'Sprawdź rzuty za utrudnienia i otwórz formularz ponownie.'}, status=409)
-        try:
-            weapon_id = int(request.POST.get('weapon_id', ''))
-        except (TypeError, ValueError):
-            return JsonResponse({'error': 'Nieprawidłowa broń.'}, status=400)
-        weapon = get_object_or_404(models.CharItems.objects.select_for_update(), id=weapon_id, character=char.name, hand__in=('Left', 'Right'))
-        description = get_object_or_404(models.Items, name=weapon.name)
-        if not can_use_held_item(char, weapon, description):
-            return JsonResponse({'error': 'Nie możesz użyć tego wyposażenia z powodu urazu ręki.'}, status=409)
-        if weapon_requires_reload(description) and not weapon.reloaded:
-            return JsonResponse({'error': 'Najpierw przeładuj broń.', 'reloaded': False, 'needs_reload': True,
-                                 'actionLeft': char.actionLeft}, status=409)
-        cost = attack_action_cost(description) if char.inFight else 0
+        skill = None
+        limited = False
+        skill_parameters = None
+        skill_id = request.POST.get('skill_id')
+        if skill_id:
+            if not skill_id.isascii() or not skill_id.isdecimal():
+                return JsonResponse({'error': 'Nieprawidłowa umiejętność.'}, status=400)
+            skill = get_object_or_404(
+                models.Skills.objects.select_for_update(), id=skill_id, owner=char.owner, character=char.name,
+            )
+            details = models.Skills_Decs.objects.filter(name=skill.skill).order_by('category', 'pk').first()
+            if details is None or not details.is_offensive or skill.level not in (1, 2, 3, 4):
+                return JsonResponse({'error': 'Ta umiejętność nie wykonuje ataku.'}, status=400)
+            if request.POST.get('skill_level', str(skill.level)) != str(skill.level):
+                return JsonResponse({'error': 'Poziom umiejętności się zmienił. Otwórz ponownie formularz ataku.'}, status=409)
+            limited = getattr(details, f'useslvl{skill.level}') not in (None, 1000)
+            if limited and skill.uses_left <= 0:
+                return JsonResponse({'error': 'Brak dostępnych użyć tej umiejętności.'}, status=400)
+            skill_parameters = details.attack_parameters(skill.level)
+
+        weapon = description = None
+        requires_reload = False
+        if not skill or skill_parameters['trigger_attack']:
+            try:
+                weapon_id = int(request.POST.get('weapon_id', ''))
+            except (TypeError, ValueError):
+                return JsonResponse({'error': 'Wybierz broń trzymaną w ręce.' if skill else 'Nieprawidłowa broń.'}, status=400)
+            weapon = get_object_or_404(models.CharItems.objects.select_for_update(), id=weapon_id, character=char.name, hand__in=('Left', 'Right'))
+            description = get_object_or_404(models.Items, name=weapon.name)
+            if skill and not is_weapon_item(description):
+                return JsonResponse({'error': 'Wybierz broń trzymaną w ręce.'}, status=400)
+            if not can_use_held_item(char, weapon, description):
+                return JsonResponse({'error': 'Nie możesz użyć tego wyposażenia z powodu urazu ręki.'}, status=409)
+            requires_reload = weapon_requires_reload(description)
+            if requires_reload and not weapon.reloaded:
+                return JsonResponse({'error': 'Najpierw przeładuj broń.', 'reloaded': False, 'needs_reload': True,
+                                     'actionLeft': char.actionLeft}, status=409)
+        cost = (details.use_cost if skill else attack_action_cost(description)) if char.inFight else 0
         if char.actionLeft < cost:
             return JsonResponse({'error': f'Za mało akcji. Atak wymaga {cost:g} akcji. Pozostało {char.actionLeft:g} akcji.',
                                  'actionLeft': char.actionLeft}, status=400)
@@ -1512,20 +1546,36 @@ def confirm_attack(request, char_id):
             ammo_id = request.POST.get('ammo_id')
             if ammo_id:
                 ammo_id = int(ammo_id)
-                alternate = request.POST.get('alternate_attack') == 'true' and (description.altAttack or '').strip().lower() not in ('', 'none', '-')
-                if description.category not in ('weapon_range', 'weapon_gun') and not alternate:
+                if skill:
+                    can_use_ammo = skill_parameters['use_ammo']
+                else:
+                    alternate = request.POST.get('alternate_attack') == 'true' and (description.altAttack or '').strip().lower() not in ('', 'none', '-')
+                    can_use_ammo = description.category in ('weapon_range', 'weapon_gun') or alternate
+                if not can_use_ammo:
                     raise ValueError('Ta broń nie korzysta z amunicji.')
                 amount = int(request.POST.get('ammo_amount', 0))
                 ammo = get_object_or_404(models.Eq.objects.select_for_update(), id=ammo_id, character=char.name)
                 if amount < 1 or amount > ammo.amount:
                     raise ValueError('Nieprawidłowa ilość amunicji lub za mało amunicji.')
+                if skill:
+                    ammo_description = models.Items.objects.filter(name=ammo.name).first()
+                    ammo_type = (ammo_description.ammo_type or '').strip().lower() if ammo_description else ''
+                    weapon_ammo_type = (description.ammo_type or '').strip().lower() if description else ''
+                    if not is_attack_ammo(ammo.name, ammo_description) or (weapon_ammo_type and ammo_type != weapon_ammo_type):
+                        raise ValueError('Nieodpowiednia amunicja.')
         except (TypeError, ValueError):
             return JsonResponse({'error': 'Sprawdź bilans przewag i ilość dostępnej amunicji.'}, status=400)
 
         # The attack dialog calculates damage before the target's defenses.
         char.advantageBalance -= used
         char.actionLeft -= cost
-        critical = resolve_critical(accuracy_roll, description.dmg_type, piercing_choice)
+        damage_type = (skill_parameters['dmg_type'] or '').strip() if skill else ''
+        if not damage_type:
+            if weapon:
+                damage_type = description.dmg_type
+            elif (details.category or '').strip().casefold() == 'magical':
+                damage_type = 'magiczne'
+        critical = resolve_critical(accuracy_roll, damage_type, piercing_choice, has_weapon=bool(weapon))
         if char.inFight and critical['kind'] != 'failure':
             char.fight_damage_dealt += damage_dealt
         if critical.get('self_damage'):
@@ -1534,26 +1584,33 @@ def confirm_attack(request, char_id):
         spend_combat_nourishment(char)
         if critical.get('effect_name'):
             add_active_effect(char.owner, char.name, critical['effect_name'], 1, critical['effect_description'])
-        durability_loss = math.ceil(max(0, description.maxDurability) * critical.get('durability_loss', 0))
-        if request.POST.get('damages_weapon') == 'true':
-            durability_loss += 1
-        if durability_loss:
-            weapon.durability = max(0, weapon.durability - durability_loss)
-            weapon.save(update_fields=['durability'])
-        if ammo:
-            if weapon_requires_reload(description):
+        result = {'advantageBalance': char.advantageBalance, 'critical': critical, 'hp': char.HP,
+                  'actionLeft': char.actionLeft, 'durability_percent': 100}
+        if skill:
+            if limited:
+                skill.uses_left -= 1
+                skill.save(update_fields=['uses_left'])
+            result.update(skill_id=skill.pk, limited=limited, uses_left=skill.uses_left)
+        if weapon:
+            durability_loss = math.ceil(max(0, description.maxDurability) * critical.get('durability_loss', 0))
+            if request.POST.get('damages_weapon') == 'true':
+                durability_loss += 1
+            if durability_loss:
+                weapon.durability = max(0, weapon.durability - durability_loss)
+                weapon.save(update_fields=['durability'])
+            if requires_reload and (ammo or skill):
                 weapon.reloaded = False
                 weapon.save(update_fields=['reloaded'])
+            percent = round(100 * weapon.durability / description.maxDurability) if description.maxDurability > 0 else 0
+            result.update(durability=weapon.durability, durability_percent=percent,
+                          reloaded=weapon.reloaded, needs_reload=requires_reload and not weapon.reloaded)
+        if ammo:
             ammo.amount -= amount
             if ammo.amount:
                 ammo.save(update_fields=['amount'])
             else:
                 ammo.delete()
-        durability_percent = round(100 * weapon.durability / description.maxDurability) if description.maxDurability > 0 else 0
-        return JsonResponse({'advantageBalance': char.advantageBalance, 'durability': weapon.durability,
-                             'durability_percent': durability_percent, 'critical': critical, 'hp': char.HP,
-                             'actionLeft': char.actionLeft, 'reloaded': weapon.reloaded,
-                             'needs_reload': weapon_requires_reload(description) and not weapon.reloaded})
+        return JsonResponse(result)
 
 
 @require_POST
@@ -1906,12 +1963,12 @@ class SkillDetail(APIView):
 
     def get(self,request,id):
         current_user = request.user
-        skill_exist = get_object_or_404(models.Skills_Decs, id=id)
-        serializer = SkillsDecsSerializer(models.Skills_Decs.objects.all().filter(id=id).values()[0])
+        skill = get_object_or_404(models.Skills_Decs, id=id)
+        serializer = SkillsDecsSerializer(skill)
         levels = []
 
         for data in serializer.data:
-            if data.startswith('level') and len(serializer.data[data])>0:
+            if data.startswith('level') and serializer.data[data]:
                 nr = data[-1]
                 needs = []
                 reqs_raw = serializer.data[f"reqs{nr}"]
@@ -1931,7 +1988,8 @@ class SkillDetail(APIView):
                     'level': data, 
                     'desc': serializer.data[data], 
                     'needs': needs, 
-                    'uses': lvl_uses
+                    'uses': lvl_uses,
+                    **skill.attack_parameters(nr),
                     })
 
         context = {
@@ -3301,6 +3359,8 @@ def char_use_skill(request, **kwargs):
         models.Skills.objects.select_for_update(), id=kwargs['skill_id'], owner=char.owner, character=char.name,
     )
     details = models.Skills_Decs.objects.filter(name=skill.skill).order_by('category', 'pk').first()
+    if details and details.is_offensive:
+        return JsonResponse({'error': 'Użyj formularza ataku tej umiejętności.'}, status=400)
     category = details.category if details else skill.category
     magical = (category or '').strip().casefold() == 'magical'
     if request.method == 'POST':

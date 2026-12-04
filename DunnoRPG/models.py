@@ -224,6 +224,39 @@ class Skills(models.Model):
 class Skills_Decs(models.Model):
     name = models.CharField(max_length=100)
     category = models.CharField(max_length = 50, null = True)
+    type = models.CharField(max_length=50, null=True, blank=True)
+    range_lvl1 = models.IntegerField(null=True, blank=True)
+    dice_lvl1 = models.CharField(max_length=50, null=True, blank=True)
+    ap_lvl1 = models.IntegerField(null=True, blank=True)
+    effects_lvl1 = models.TextField(null=True, blank=True)
+    trigger_attack_lvl1 = models.BooleanField(null=True, blank=True)
+    use_ammo_lvl1 = models.BooleanField(null=True, blank=True)
+    needed_acc_lvl1 = models.IntegerField(null=True, blank=True)
+    dmg_type_lvl1 = models.CharField(max_length=50, null=True, blank=True)
+    range_lvl2 = models.IntegerField(null=True, blank=True)
+    dice_lvl2 = models.CharField(max_length=50, null=True, blank=True)
+    ap_lvl2 = models.IntegerField(null=True, blank=True)
+    effects_lvl2 = models.TextField(null=True, blank=True)
+    trigger_attack_lvl2 = models.BooleanField(null=True, blank=True)
+    use_ammo_lvl2 = models.BooleanField(null=True, blank=True)
+    needed_acc_lvl2 = models.IntegerField(null=True, blank=True)
+    dmg_type_lvl2 = models.CharField(max_length=50, null=True, blank=True)
+    range_lvl3 = models.IntegerField(null=True, blank=True)
+    dice_lvl3 = models.CharField(max_length=50, null=True, blank=True)
+    ap_lvl3 = models.IntegerField(null=True, blank=True)
+    effects_lvl3 = models.TextField(null=True, blank=True)
+    trigger_attack_lvl3 = models.BooleanField(null=True, blank=True)
+    use_ammo_lvl3 = models.BooleanField(null=True, blank=True)
+    needed_acc_lvl3 = models.IntegerField(null=True, blank=True)
+    dmg_type_lvl3 = models.CharField(max_length=50, null=True, blank=True)
+    range_lvl4 = models.IntegerField(null=True, blank=True)
+    dice_lvl4 = models.CharField(max_length=50, null=True, blank=True)
+    ap_lvl4 = models.IntegerField(null=True, blank=True)
+    effects_lvl4 = models.TextField(null=True, blank=True)
+    trigger_attack_lvl4 = models.BooleanField(null=True, blank=True)
+    use_ammo_lvl4 = models.BooleanField(null=True, blank=True)
+    needed_acc_lvl4 = models.IntegerField(null=True, blank=True)
+    dmg_type_lvl4 = models.CharField(max_length=50, null=True, blank=True)
     desc = models.TextField()
     restrictions = models.CharField(max_length=255, default="Uniwersalne") #all for everyone
     use_cost = models.FloatField(default=1.0)
@@ -245,6 +278,24 @@ class Skills_Decs(models.Model):
     useslvl4 = models.IntegerField(null=True, blank=True)
     cost = models.CharField(max_length=20, null=True, blank=True)
     useAmount = models.IntegerField(null=True, blank=True)
+
+    @property
+    def is_offensive(self):
+        return (self.type or '').strip().casefold() == 'ofensywne'
+
+    def attack_parameters(self, level):
+        fields = {
+            'range': 'range', 'dice': 'dice', 'ap': 'ap', 'needed_acc': 'requiredCel',
+            'effects': None, 'trigger_attack': None, 'use_ammo': None, 'dmg_type': None,
+        }
+        parameters = {}
+        for field, legacy in fields.items():
+            value = getattr(self, f'{field}_lvl{level}', None)
+            # Legacy stats describe the skill itself and must never become weapon bonuses.
+            if value in (None, '') and legacy and not getattr(self, f'trigger_attack_lvl{level}', False):
+                value = getattr(self, legacy)
+            parameters[field] = value
+        return parameters
 
     def __str__(self):
         return self.name

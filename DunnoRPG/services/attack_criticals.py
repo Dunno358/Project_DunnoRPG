@@ -6,7 +6,7 @@ from pathlib import Path
 DATA_DIR = Path(__file__).resolve().parent.parent / 'json_data'
 
 
-def resolve_critical(roll, damage_type, piercing_choice='ignore_block'):
+def resolve_critical(roll, damage_type, piercing_choice='ignore_block', *, has_weapon=True):
     rules = json.loads((DATA_DIR / 'attack_criticals.json').read_text(encoding='utf-8'))
     result = {'kind': None, 'ap_bonus': 0, 'ap_multiplier': 1, 'ap_cap': None}
     if roll == 20:
@@ -27,6 +27,8 @@ def resolve_critical(roll, damage_type, piercing_choice='ignore_block'):
             result.update(ap_multiplier=2, ap_cap=100)
     elif roll == 1:
         index = random.randint(1, 6)
+        if not has_weapon and index in (1, 2):
+            index = 3
         result.update(rules['failures'][index - 1])
         result.update(kind='failure', failure_roll=index)
         if index == 4:

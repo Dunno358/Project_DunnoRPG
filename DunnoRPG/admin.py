@@ -33,7 +33,18 @@ class SkillsAdmin(admin.ModelAdmin):
 admin.site.register(models.Skills,SkillsAdmin)
 
 class SkillDescAdmin(admin.ModelAdmin):
-    list_display = ("name", "category")
+    list_display = ("name", "category", "type")
+    list_filter = ("category", "type")
+    fieldsets = (
+        (None, {"fields": ("name", "category", "type", "desc", "restrictions", "cost", "use_cost", "useAmount")}),
+        *((f"Poziom {level}", {"fields": (
+            f"level{level}", (f"reqs{level}", f"useslvl{level}"),
+            (f"range_lvl{level}", f"dice_lvl{level}", f"ap_lvl{level}", f"needed_acc_lvl{level}"),
+            (f"dmg_type_lvl{level}", f"trigger_attack_lvl{level}", f"use_ammo_lvl{level}"), f"effects_lvl{level}",
+        )}) for level in range(1, 5)),
+        ("Parametry ogólne", {"fields": ("range", "requiredCel", "dice", "ap"), "classes": ("collapse",)}),
+    )
+
     def get_queryset(self, request):
         qs = super().get_queryset(request)
         return qs.order_by('name','category')
