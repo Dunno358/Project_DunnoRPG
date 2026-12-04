@@ -4,6 +4,28 @@ from DunnoRPG.models import Users, Character, Skills, Skills_Decs, Races, Eq, It
 from django.contrib.auth.forms import UserCreationForm
 
 
+class GMNotesForm(forms.Form):
+    text = forms.CharField(label='Notatki GM', required=False, strip=False, widget=forms.Textarea(attrs={
+        'class': 'form-control bg-dark text-light border-warning', 'rows': 8,
+    }))
+
+
+class GMAddEffectForm(forms.Form):
+    character = forms.ModelChoiceField(queryset=Character.objects.none(), label='Postać gracza')
+    effect = forms.ModelChoiceField(queryset=Effects_Decs.objects.none(), label='Efekt')
+    time = forms.IntegerField(label='Czas (rundy)', min_value=1, max_value=1000, initial=1)
+    desc = forms.CharField(label='Dodatkowy opis', required=False, widget=forms.Textarea(attrs={'rows': 2}))
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['character'].queryset = Character.objects.filter(hidden=False, type__iexact='Player').order_by('name', 'pk')
+        self.fields['effect'].queryset = Effects_Decs.objects.exclude(name='Przeczytano książki').order_by('name', 'pk')
+        for name, field in self.fields.items():
+            field.widget.attrs['class'] = 'form-control bg-dark text-light border-warning w-100'
+            field.widget.attrs['id'] = f'gm-effect-{name}'
+            field.widget.attrs['style'] = 'width: 100%;'
+
+
 class RegisterForm(forms.Form):
     name = forms.CharField(max_length=30)
     password = forms.CharField(widget=forms.PasswordInput)

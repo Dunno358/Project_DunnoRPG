@@ -78,6 +78,8 @@
 
   <div class="container card-body">
 
+  {% if initiative %}{% include 'dunnorpg/initiative_order.html' %}{% endif %}
+
   <div class="row">
     <div class="col text-center">
       <form method="get">

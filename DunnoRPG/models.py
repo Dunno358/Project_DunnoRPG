@@ -1,4 +1,5 @@
 from django.db import models, router, transaction
+from django.conf import settings
 from .city_discounts import validate_city_discounts
 from pygments.lexers import get_lexer_by_name
 from pygments.formatters.html import HtmlFormatter
@@ -30,6 +31,7 @@ class Character(models.Model):
     deferred_limb_damage = models.PositiveIntegerField(default=0)
     round_mobility_bonus = models.IntegerField(default=0)
     fight_start_hp = models.IntegerField(null=True, blank=True)
+    fight_initiative = models.IntegerField(null=True, blank=True)
     fight_summary = models.JSONField(default=dict, blank=True)
     size = models.CharField(max_length=5)
     HP = models.IntegerField()
@@ -329,6 +331,10 @@ class CharItems(models.Model):
 
 class GM(models.Model):
     session_stopped = models.BooleanField(default=True)
+
+class GMNotes(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    text = models.TextField(blank=True)
 
 class Effects(models.Model):
     owner = models.CharField(max_length = 150)

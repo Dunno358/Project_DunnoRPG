@@ -5,6 +5,7 @@ from django.utils.safestring import mark_safe
 from django.utils.text import Truncator
 from DunnoRPG import models
 from DunnoRPG.services.armor import armor_by_durability
+from DunnoRPG.services.initiative import perception_modifiers
 from DunnoRPG.services.character_effects import (
     READ_BOOKS_EFFECT, active_effects, advantage_dice, disadvantage_dice, dodge_disabled, effect_stat_modifier,
     injured_hands, mobility_cap, mobility_penalty, mobility_percent_modifier,
@@ -770,6 +771,9 @@ def beautifyClassHpMod(text):
 #CHARACTER-GET
 @register.filter
 def getMod(character,stat_for_mod):
+    if stat_for_mod == 'SPO':
+        char = models.Character.objects.get(pk=character['id'])
+        return f'{perception_modifiers([char])[char.pk]:+d}'
     value = effect_stat_modifier(character, stat_for_mod)
     for stat in models.Mods.objects.all().filter(character=character['name'], field=stat_for_mod).values():
         value += stat['value']
@@ -792,6 +796,8 @@ def getMod(character,stat_for_mod):
 @register.filter
 def getModFromId(charId,stat_for_mod):
     character = get_object_or_404(models.Character, id=charId)
+    if stat_for_mod == 'SPO':
+        return f'{perception_modifiers([character])[character.pk]:+d}'
     value = effect_stat_modifier(character, stat_for_mod)
     for stat in models.Mods.objects.all().filter(character=character.name, field=stat_for_mod).values():
         value += stat['value']

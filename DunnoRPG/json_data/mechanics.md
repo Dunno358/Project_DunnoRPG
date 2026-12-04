@@ -33,6 +33,16 @@ Poruszanie się zużywa wyłącznie dostępny ruch. Możesz go wykorzystać w sw
 
 Więcej o zasięgu ruchu i sposobach jego zwiększenia znajdziesz w rozdziale [Mobilność](../mobilnosc/).
 
+## Inicjatywa
+
+Kolejność tur w każdej rundzie walki zależy od **Spostrzegawczości (SPO)**. Im więcej SPO ma postać po uwzględnieniu modyfikatorów, tym wcześniej wykonuje swoją turę.
+
+Liczy się **wartość SPO na początku walki**. Późniejsze zmiany tej statystyki nie przestawiają kolejności tur w trwającej walce.
+
+Postacie graczy i przeciwnicy korzystają z **jednej wspólnej kolejności**. Mogą wykonywać tury naprzemiennie - wyższe SPO oznacza wcześniejszą turę. **Przy równym SPO remis wygrywają gracze**: postacie z kategorii **Player** działają przed przeciwnikami o tej samej wartości SPO.
+
+Jeśli postać rozpoczyna walkę swoim działaniem to rozpatrujemy to działanie **dodatkowo, przed zwykłą kolejnością tur**. Następnie rozpoczynamy rozgrywanie rundy według SPO. Działanie rozpoczynające walkę nie zastępuje zwykłej tury tej postaci.
+
 ## Reakcje
 
 **Reakcja** jest odpowiedzią postaci na jakieś działanie, np. na atak przeciwnika. **Nie kosztuje akcji**, ale nie można jej dowolnie wykonać jako własnego działania w rundzie. Musi wystąpić sytuacja, na którą postać reaguje.

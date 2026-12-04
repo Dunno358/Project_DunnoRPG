@@ -46,7 +46,8 @@ from DunnoRPG.serializers import (CharacterSerializer, ItemSerializer,
 
 from . import models
 from .city_discounts import CITY_SHOPS, parse_city_discounts
-from .forms import CharacterSkillsForm, AddEqItemForm #, AddEffectForm
+from .forms import CharacterSkillsForm, AddEqItemForm, GMAddEffectForm, GMNotesForm
+from .services.initiative import current_initiative, initiative_order
 from .services.item_effects import apply_item_use_effects, fill_water
 from .services.attack_criticals import resolve_critical
 from .services.armor import armor_by_durability
@@ -919,6 +920,10 @@ class charGET(ListView):
             character.id: get_next_character_copy_name(character.name)
             for character in context['characters']
         }
+        if selected_type and selected_type.casefold() != 'player' and selected_type in character_types:
+            context['initiative'] = initiative_order(
+                base_qs.filter(Q(type=selected_type) | Q(type__iexact='Player')),
+            )
 
         return context
     
@@ -2008,7 +2013,9 @@ def enter_or_leave_fight(request, char_id):
             character.actionLeft = 1.0
             character.advantageBalance = 0
             character.round_mobility_bonus = 0
+            character.fight_initiative = current_initiative(character) if in_fight else None
             fields = ["inFight", "actionLeft", "advantageBalance", "fight_summary", "round_mobility_bonus"]
+            fields.append('fight_initiative')
             if in_fight:
                 character.fight_exp_gained = 0
                 character.fight_damage_taken = 0
@@ -4580,13 +4587,42 @@ class RequestHandling(APIView):
 
 class AddEffect(APIView):
     def post(self,request,**kwargs):
-        if request.user.is_superuser:
-            data = request.POST
-            char = get_object_or_404(models.Character, id=data['character'])
-            effect = get_object_or_404(models.Effects_Decs, id=data['name'])
-            applied = add_active_effect(char.owner, char.name, effect.name, data['time'])
-            messages.warning(request, f'Added {applied.name} to {char.name}.')
+        if not request.user.is_superuser:
+            return HttpResponse('Brak dostępu do panelu GM.', status=403)
+        form = GMAddEffectForm(request.POST)
+        if not form.is_valid():
+            return render_gm_panel(request, effect_form=form, status=400)
+        data = form.cleaned_data
+        with transaction.atomic():
+            char = get_object_or_404(models.Character.objects.select_for_update(), pk=data['character'].pk)
+            applied = add_active_effect(char.owner, char.name, data['effect'].name, data['time'], data['desc'])
+        messages.success(request, f'Dodano efekt {applied.name} postaci {char.name}.')
         return redirect('gm_panel')
+
+
+@require_POST
+def save_gm_notes(request):
+    is_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+    if not request.user.is_superuser:
+        if is_ajax:
+            return JsonResponse({'error': 'Brak dostępu do panelu GM.'}, status=403)
+        return HttpResponse('Brak dostępu do panelu GM.', status=403)
+    form = GMNotesForm(request.POST)
+    if not form.is_valid():
+        if is_ajax:
+            return JsonResponse({'error': 'Sprawdź treść notatek.', 'errors': form.errors}, status=400)
+        return render_gm_panel(request, notes_form=form, status=400)
+    models.GMNotes.objects.update_or_create(user=request.user, defaults={'text': form.cleaned_data['text']})
+    if is_ajax:
+        return JsonResponse({'message': 'Zapisano notatki.'})
+    messages.success(request, 'Zapisano notatki GM.')
+    return redirect('gm_panel')
+
+
+def render_gm_panel(request, status=200, **forms):
+    view = GMPanel()
+    view.setup(request)
+    return render(request, view.template_name, view.get_context_data(form=AddEqItemForm(), **forms), status=status)
 
 def add_mutation(request):
     if not request.user.is_superuser:
@@ -4628,6 +4664,12 @@ class GMPanel(FormView):
     template_name = 'gm_panel.html'
     form_class = AddEqItemForm
     success_url = reverse_lazy('gm_panel')
+
+    def dispatch(self, request, *args, **kwargs):
+        if not request.user.is_superuser:
+            return HttpResponse('Brak dostępu do panelu GM.', status=403)
+        return super().dispatch(request, *args, **kwargs)
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
 
@@ -4636,7 +4678,9 @@ class GMPanel(FormView):
         context['mutations'] = models.Mutations.objects.order_by('name')
         context['chapter_choices'] = CHAPTER_CHOICES
         context['current_chapter'] = get_current_chapter()
-        #context['effect_form'] = AddEffectForm
+        context.setdefault('effect_form', GMAddEffectForm())
+        notes = models.GMNotes.objects.filter(user=self.request.user).first()
+        context.setdefault('notes_form', GMNotesForm(initial={'text': notes.text if notes else ''}))
 
         return context
     
