@@ -14,15 +14,15 @@
                 <div class='col-2 text-end'><span class='c-gold h6'>EXP: </span></div>
                 <div class='col'><input class='text-center w-100 c-gold bg-dark border border-warning rounded' type='number' value='' id='add-exp-input'></div>
             </div>
-            {% if exp_animal_characters %}
+            {% if additional_exp_characters %}
                 <div class='row mt-2'>
                     <div class='col-2'></div>
                     <div class='col text-start'>
                         <p class='fw-bold mb-1'>Dodaj też do:</p>
-                        {% for animal_character in exp_animal_characters %}
+                        {% for additional_character in additional_exp_characters %}
                             <label class='d-block h6 mb-2'>
-                                <input type='checkbox' class='add-exp-animal me-2' value='{{ animal_character.id }}' style='transform: scale(1.35);'>
-                                {{ animal_character.name }}
+                                <input type='checkbox' class='add-exp-character me-2' value='{{ additional_character.id }}' style='transform: scale(1.35);'>
+                                {{ additional_character.name }}
                             </label>
                         {% endfor %}
                     </div>
@@ -386,7 +386,7 @@
         }
 
         const url = new URL(`/dunnorpg/character_detail/{{ character.id }}/add-exp/${encodeURIComponent(expValue)}`, window.location.origin)
-        document.querySelectorAll('.add-exp-animal:checked').forEach((checkbox) => {
+        document.querySelectorAll('.add-exp-character:checked').forEach((checkbox) => {
             url.searchParams.append('exp_animals', checkbox.value)
         })
         window.location.replace(url)

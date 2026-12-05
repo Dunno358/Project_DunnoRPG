@@ -793,6 +793,14 @@ def is_player_animal(character):
     return (character.type or "").lower() == "gracz: zwierze"
 
 
+def get_additional_exp_characters(character):
+    return models.Character.objects.filter(
+        Q(type__iexact="Gracz: Zwierze") | Q(type__iexact="Gracz: Szkielety"),
+        owner=character.owner,
+        hidden=False,
+    ).exclude(id=character.id)
+
+
 def refresh_alcohol_effects(character, durations, description):
     for name, time in durations.items():
         effects = models.Effects.objects.filter(
@@ -1080,11 +1088,7 @@ class EditCharacterView(APIView):
             "available_skills": available_skills,
             "users": users,
             "stats_descriptions": stats_descriptions,
-            "exp_animal_characters": models.Character.objects.filter(
-                owner=chosen_character.owner,
-                type__iexact="Gracz: Zwierze",
-                hidden=False,
-            ).exclude(id=chosen_character.id).order_by("name"),
+            "additional_exp_characters": get_additional_exp_characters(chosen_character).order_by("name"),
         }
         return Response(context)
 
@@ -1360,11 +1364,7 @@ class CharacterDetails(DetailView):
         context['effect_definitions'] = models.Effects_Decs.objects.order_by('name')
         context['alcohol_state'] = get_alcohol_state(chosen, alcohol_level, drunkenness_limit)
         context['is_over_drunkenness_limit'] = alcohol_level > drunkenness_limit
-        context['exp_animal_characters'] = models.Character.objects.filter(
-            owner=chosen.owner,
-            type__iexact="Gracz: Zwierze",
-            hidden=False,
-        ).exclude(id=chosen.id).order_by('name')
+        context['additional_exp_characters'] = get_additional_exp_characters(chosen).order_by('name')
         
         context['belt_slots'] = []
         for number, place in enumerate(BELT_ITEM_PLACES, 1):
@@ -3142,23 +3142,18 @@ def add_exp(request, **kwargs):
     else:
         messages.success(request, f"{char.name}: {msg}")
 
-    selected_animal_ids = [
-        animal_id for animal_id in request.GET.getlist('exp_animals')
-        if str(animal_id).isdigit()
+    selected_character_ids = [
+        character_id for character_id in request.GET.getlist('exp_animals')
+        if str(character_id).isdigit()
     ]
-    selected_animals = models.Character.objects.filter(
-        id__in=selected_animal_ids,
-        owner=char.owner,
-        type__iexact="Gracz: Zwierze",
-        hidden=False,
-    ).exclude(id=char.id)
+    selected_characters = get_additional_exp_characters(char).filter(id__in=selected_character_ids)
 
-    for animal in selected_animals:
-        animal, animal_msg, animal_msg_type = manageExp(animal, exp)
-        if animal_msg_type == 'error':
-            messages.error(request, f"{animal.name}: {animal_msg}")
+    for selected_character in selected_characters:
+        selected_character, selected_msg, selected_msg_type = manageExp(selected_character, exp)
+        if selected_msg_type == 'error':
+            messages.error(request, f"{selected_character.name}: {selected_msg}")
         else:
-            messages.success(request, f"{animal.name}: {animal_msg}")
+            messages.success(request, f"{selected_character.name}: {selected_msg}")
 
     return redirect('character_detail', char.id)
 
