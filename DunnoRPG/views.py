@@ -1050,6 +1050,23 @@ class CopyCharacter(APIView):
 
         return redirect_to_characters(request)
 
+def get_editor_character_skills(character, available_ids):
+    skills = models.Skills.objects.filter(
+        owner=character.owner,
+        character=character.name,
+    ).order_by('skill')
+    skill_details_ids = {
+        skill['name']: skill['id']
+        for skill in models.Skills_Decs.objects.filter(
+            name__in=[skill.skill for skill in skills],
+        ).values('id', 'name')
+    }
+    for skill in skills:
+        skill.original_id = skill_details_ids.get(skill.skill)
+        skill.book_upgrade_locked = skill.book_level is not None and skill.original_id not in available_ids
+    return skills
+
+
 class EditCharacterView(APIView):
     template_name = 'character_add_skills.html'
     renderer_classes = [TemplateHTMLRenderer]
@@ -1061,19 +1078,6 @@ class EditCharacterView(APIView):
         available_skills = list(skills_available_in_editor(chosen_character.chosen_class).order_by('name').values())
         available_ids = {skill['id'] for skill in available_skills}
 
-        character_skills_queryset = models.Skills.objects.filter(
-            owner=chosen_character.owner,
-            character=chosen_character.name
-        ).order_by('skill')
-        skill_names = [skill.skill for skill in character_skills_queryset]
-        skill_details_ids = {
-            skill['name']: skill['id']
-            for skill in models.Skills_Decs.objects.filter(name__in=skill_names).values('id', 'name')
-        }
-        for skill in character_skills_queryset:
-            skill.original_id = skill_details_ids.get(skill.skill)
-            skill.book_upgrade_locked = skill.book_level is not None and skill.original_id not in available_ids
-        
         users = []
         for user in User.objects.values():
             users.append(user)
@@ -1084,7 +1088,7 @@ class EditCharacterView(APIView):
 
         context = {
             "character": chosen_character,
-            "current_skills": character_skills_queryset,
+            "current_skills": get_editor_character_skills(chosen_character, available_ids),
             "available_skills": available_skills,
             "users": users,
             "stats_descriptions": stats_descriptions,
@@ -2003,55 +2007,70 @@ class SkillDetail(APIView):
         return Response(context)
 
 @transaction.atomic
-def skill_add(request,char_id,skill_id,lvl):
+def skill_add(request, char_id, skill_id, lvl):
+    is_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
     character = get_object_or_404(models.Character.objects.select_for_update(), id=char_id)
     if not request.user.is_authenticated or (character.owner != request.user.username and not request.user.is_superuser):
+        if is_ajax:
+            return JsonResponse({'error': 'Brak dostępu do postaci.'}, status=403)
         return HttpResponse('Brak dostępu do postaci.', status=403)
-    skill_details = get_object_or_404(models.Skills_Decs, id=skill_id)
-    if not skills_available_in_editor(character.chosen_class).filter(pk=skill_details.pk).exists():
-        messages.error(request, f'{skill_details.name} nie jest dostępna w edycji tej postaci.')
-        return redirect('character_add_skills', character.id)
-    lvl = min(int(lvl), 4)
 
+    def reject(error):
+        if is_ajax:
+            return JsonResponse({'error': error}, status=400)
+        messages.error(request, error)
+        return redirect('character_add_skills', character.id)
+
+    skill_details = get_object_or_404(models.Skills_Decs, id=skill_id)
+    available_skills = skills_available_in_editor(character.chosen_class)
+    if not available_skills.filter(pk=skill_details.pk).exists():
+        return reject(f'{skill_details.name} nie jest dostępna w edycji tej postaci.')
+
+    try:
+        lvl = min(int(lvl), 4)
+    except ValueError:
+        return reject('Nieprawidłowy poziom umiejętności.')
     while lvl > 0 and not getattr(skill_details, f"level{lvl}", None):
         lvl -= 1
     error = skill_requirement_error(character, skill_details, lvl) if lvl > 0 else 'Brak dostępnego poziomu umiejętności.'
-    reqOK = not error
     if error:
-        messages.error(request, error)
+        return reject(error)
 
+    if models.Skills.objects.filter(
+        owner=character.owner,
+        character=character.name,
+        skill=skill_details.name,
+    ).exists():
+        return reject('Już posiadasz tę umiejętność')
 
-    if reqOK:
-        already_has_skill = models.Skills.objects.filter(
-            owner=character.owner,
-            character=character.name,
-            skill=skill_details.name
-        ).exists()
-        if already_has_skill:
-            messages.error(request, "Już posiadasz tę umiejętność")
-            reqOK = False
+    skill_cost = lvl * int(skill_details.cost)
+    points_left = character.points_left or 0
+    if points_left < skill_cost:
+        return reject(f'Brak wolnych punkcików. Potrzeba {skill_cost} a ty masz {points_left}. We se najpierw trochę zdobądź a potem zawracaj mi interes.')
 
-    if reqOK:
-        skill_cost = lvl * int(skill_details.cost)
-        if int(character.points_left) < skill_cost:
-            messages.error(request, f'Brak wolnych punkcików. Potrzeba {skill_cost} a ty masz {character.points_left}. We se najpierw trochę zdobądź a potem zawracaj mi interes.')
-            reqOK = False
+    models.Skills.objects.create(
+        owner=character.owner,
+        character=character.name,
+        skill=skill_details.name,
+        category=skill_details.category,
+        level=lvl,
+        desc=getattr(skill_details, f"level{lvl}"),
+        uses_left=getattr(skill_details, f"useslvl{lvl}", None) or 0,
+    )
+    character.points_left = points_left - skill_cost
+    character.save(update_fields=['points_left'])
 
-    if reqOK:
-        models.Skills.objects.create(
-            owner = character.owner,
-            character = character.name,
-            skill = skill_details.name,
-            category = skill_details.category,
-            level = lvl,
-            desc = getattr(skill_details, f"level{lvl}"),
-            uses_left = getattr(skill_details, f"useslvl{lvl}", None) or 0
-        )
-
-        character.points_left -= skill_cost
-        character.save()
-
-    return redirect(f'/dunnorpg/character_add_skills/{char_id}/')
+    if is_ajax:
+        available_ids = set(available_skills.values_list('id', flat=True))
+        return JsonResponse({
+            'points_left': character.points_left,
+            'skills_html': render_to_string(
+                'dunnorpg/editor_character_skills.html',
+                {'character': character, 'current_skills': get_editor_character_skills(character, available_ids)},
+                request=request,
+            ),
+        })
+    return redirect('character_add_skills', character.id)
     
 
 @require_POST

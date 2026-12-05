@@ -312,7 +312,7 @@
                 <button class="bg-dark border border-primary text-primary rounded p-1" id="iframe-btn" onclick="changeToIframe()">Pokaż umiejętność</button>
             </div>
             <div class="col">
-                <button class="bg-dark border border-success text-success rounded p-1" onclick="addSkill()">Dodaj umiejętność</button>
+                <button type="button" id="add-skill" class="bg-dark border border-success text-success rounded p-1" onclick="addSkill(event)"{% if not available_skills %} disabled{% endif %}>Dodaj umiejętność</button>
             </div>
         </div> 
     </div>  
@@ -329,31 +329,8 @@
 
 <div class='container p-0 bg-opacity-75'>
     <div class='row m-1'>
-        <div class='col rounded fs-5 p-1 c-gold bg-gray text-center border border-warning'>
-                {% for skill in current_skills %}
-                <div style='margin-left: 2%; width: 96%;' class='p-1 bg-dark border border-warning rounded'>
-                    <a href="{% url 'skill_downgrade' character.id skill.id %}" data-skill-id="{{ skill.id }}"{% if skill.book_level is not None %} data-book-level="{{ skill.book_level }}"{% endif %} onclick="changeSkillLevel(event)" aria-label="Obniż poziom umiejętności {{ skill.skill }}" class="mt-1 btn btn-sm btn-outline-warning w-25 me-2{% if skill.book_level is not None and skill.level <= skill.book_level %} d-none{% endif %}">-</a>
-                    {% if not skill.book_upgrade_locked %}
-                    <a href="{% url 'skill_upgrade' character.id skill.id %}" data-skill-id="{{ skill.id }}" onclick="changeSkillLevel(event)" aria-label="Podnieś poziom umiejętności {{ skill.skill }}" class='mt-1 btn btn-sm btn-outline-warning w-25 ms-2'>+</a>
-                    {% endif %}
-                    <p class='m-1 mt-2'>
-                    {% if skill.original_id %}
-                    <span class="c-gold" style="cursor:pointer;" onclick="showSkillIframe('{{ skill.original_id }}')">{{ skill.skill }}</span>
-                    {% else %}
-                    {{ skill.skill }}
-                    {% endif %}
-                    | lvl. <span id="skill-level-{{ skill.id }}">{{ skill.level }}</span>
-
-                    {% if skill.book_upgrade_locked %}
-                    <span class="ms-2 text-white-50">Ulepszanie za punkty zablokowane</span>
-                    {% elif skill.book_level is not None %}
-                    <span class="ms-2 text-white-50">Z książki do poz. {{ skill.book_level }}</span>
-                    {% elif skill.source != 'natural_free' %}
-                    <a href='delete/{{ skill.id }}' class='ms-2 btn btn-dark btn-outline-danger'>Usuń</a>               
-                    {% endif %}
-                    </p>
-                </div>
-                {% endfor %}
+        <div id="editor-character-skills" class='col rounded fs-5 p-1 c-gold bg-gray text-center border border-warning'>
+            {% include 'dunnorpg/editor_character_skills.html' %}
         </div>
     </div class='row'>
  </div>
@@ -404,7 +381,7 @@
         })
     }
 
-    async function changeCharacterPoints(event, valueId, valueField, label, options = {}){
+    async function changeCharacterPoints(event, valueId, valueField, label, {url, ...options} = {}){
         event.preventDefault()
         const button = event.currentTarget
         if(pointsChangePending){
@@ -412,11 +389,11 @@
         }
 
         pointsChangePending = true
-        const changeButtons = document.querySelectorAll('a[onclick^="changeCharacterStat"], a[onclick^="changeSkillLevel"]')
+        const changeButtons = document.querySelectorAll('#add-skill, a[onclick^="changeCharacterStat"], a[onclick^="changeSkillLevel"]')
         changeButtons.forEach(changeButton => changeButton.classList.add('pe-none', 'opacity-50'))
 
         try{
-            const response = await fetch(button.href, {
+            const response = await fetch(url || button.href, {
                 ...options,
                 headers: {
                     'X-Requested-With': 'XMLHttpRequest',
@@ -428,7 +405,12 @@
                 throw new Error(data?.error || `Nie udało się zapisać zmiany ${label}.`)
             }
 
-            document.getElementById(valueId).textContent = data[valueField]
+            const valueElement = document.getElementById(valueId)
+            if(valueField === 'skills_html'){
+                valueElement.innerHTML = data.skills_html
+            }else{
+                valueElement.textContent = data[valueField]
+            }
             if(valueField === 'level'){
                 const downgrade = document.querySelector(`a[data-skill-id="${button.dataset.skillId}"][data-book-level]`)
                 if(downgrade){
@@ -450,11 +432,14 @@
         }
     }
 
-    function addSkill(){
-        let skill_id = document.getElementById("skill-choose-name").value
-        let lvl = document.getElementById("skill-choose-lvl").value
-        url = window.location.href + `add/${skill_id}/${lvl}`
-        window.location.replace(url)
+    function addSkill(event){
+        const skillId = document.getElementById('skill-choose-name').value
+        const level = document.getElementById('skill-choose-lvl').value
+        return changeCharacterPoints(event, 'editor-character-skills', 'skills_html', 'umiejętności', {
+            url: new URL(`add/${skillId}/${level}`, window.location.href),
+            method: 'POST',
+            headers: {'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').content},
+        })
     }
 
     function skillChanged(){
