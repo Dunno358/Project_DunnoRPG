@@ -175,7 +175,9 @@ Po kliknięciu **Zakończ walkę** aplikacja przywraca pełną pulę użyć wszy
 
 ### Koszt akcji
 
-Przycisk **Użyj** rozlicza licznik użyć. Jeśli umiejętność ma koszt akcji, odejmij go ręcznie od puli **Akcji** na karcie postaci. Przykładowo umiejętność za pół akcji zmniejsza pulę o **0,5**.
+Po użyciu umiejętności aplikacja zużywa jedno użycie, jeśli obowiązuje limit. W trakcie walki automatycznie odejmuje też koszt z puli **Akcji**. Umiejętność za pół akcji zmniejsza pulę o **0,5**.
+
+W formularzu ataku możesz skorygować AP przed zatwierdzeniem. Jeśli umiejętność wymaga wyłącznie testu celności, wpisz końcowy wynik CEL po uwzględnieniu modyfikatorów. Aplikacja porówna go z wymaganym CEL i pokaże wynik trafienia.
 
 ## Przedmioty
 
@@ -558,6 +560,20 @@ W walce wejście na przeszkodę o wysokości własnej postaci kosztuje **cały r
 
 Poza walką Niebywała zręczność daje Przewagę do wspinania i balansowania.
 
+## Włamywanie
+
+Przy otwieraniu zamka wykonaj test **K20 + ZRE + SPO**. Zamek otwiera się, jeśli wynik osiągnie próg trudności.
+
+| Rodzaj zamka | Minimalny wynik |
+| --- | ---: |
+| Prosty | 15 |
+| Zaawansowany | 20 |
+| Magicznie wzmocniony | 25 |
+
+Prosty zamek można próbować otworzyć odpowiednim narzędziem bez umiejętności włamywania. Nieudana próba niszczy użyty wytrych.
+
+Umiejętności włamywania mogą dawać Przewagę przy prostych zamkach. Do próby otwarcia zamka zaawansowanego lub magicznie wzmocnionego potrzebna jest umiejętność pozwalająca otwierać zamki danego rodzaju.
+
 ## Ucieczka i pościg
 
 Ucieczkę i pościg można rozegrać na **dwa sposoby**: przez serię testów statystyk albo na planszy.
@@ -651,9 +667,9 @@ Każda postać może przeczytać **jedną książkę na rozdział kampanii**. W 
 
 ## Nadwyżka INT
 
-Gdy używasz umiejętności magicznej, odejmij od bazowej Inteligencji (INT) postaci minimum INT wymagane na używanym poziomie umiejętności. Dodatnia różnica to **Nadwyżka INT**. Po kliknięciu **Użyj** aplikacja pokazuje opis bieżącego poziomu i podpowiada bonusy, jeśli postać przewyższa wpisane wymaganie INT.
+Gdy używasz umiejętności magicznej, odejmij od bazowej Inteligencji (INT) postaci minimum INT wymagane na używanym poziomie umiejętności. Dodatnia różnica to **Nadwyżka INT**. Jeśli postać przewyższa wpisane wymaganie INT, aplikacja pokazuje dostępne bonusy w formularzu ataku albo w szczegółach umiejętności.
 
-W formularzu możesz wpisać obrażenia, AP i zasięg. Jeśli wpiszesz przynajmniej jeden parametr, aplikacja automatycznie wykorzysta maksymalnie 2 punkty Bilansu Przewagi i Utrudnień. Przy 1 punkcie wpisz wynik K6, a przy 2 punktach sumę dwóch K6. Niezależne Przewagi i Utrudnienia z aktywnych efektów mają osobne rzuty. Przy wpisanych obrażeniach aplikacja uwzględni w nich łączny modyfikator. Bez parametrów **Wykonaj** zużywa użycie i pokazuje krótkie powiadomienie; odpowiedni rzut i Bilans rozlicz przy stole. Wzmocnienie z Nadwyżki INT wybierasz i rozliczasz przy stole.
+Wzmocnienie z Nadwyżki INT wybierasz i rozliczasz przy stole.
 
 ### Siła wzmocnienia
 

@@ -98,7 +98,7 @@
         z-index: 1;
     }
 
-    .magic-skill-dialog {
+    .skill-accuracy-dialog {
         width: min(36rem, calc(100% - 1rem));
         max-height: calc(100vh - 1rem);
         max-height: calc(100dvh - 1rem);
@@ -106,7 +106,7 @@
         overflow-wrap: anywhere;
     }
 
-    .magic-skill-dialog::backdrop {
+    .skill-accuracy-dialog::backdrop {
         background: rgba(0, 0, 0, 0.65);
     }
 
@@ -402,6 +402,13 @@ style="width: 98%; z-index: 20; margin-left: 0.1rem !important; margin-top: -1re
         </div>
     </div>
 
+    <div class="row m-0 p-2" id="attack-ap-row">
+        <div class="col"><label for="attack-ap">AP (%)</label></div>
+        <div class="col">
+            <input type="number" id="attack-ap" step="any" required class="w-75 text-center border border-warning bg-gray c-gold rounded p-1 ms-4">
+        </div>
+    </div>
+
     <div class="row m-0 p-2 d-none" id="advantage-dice-row">
         <div class="col">
             <label id="advantage-dice-label" for="advantage-dice"></label>
@@ -507,54 +514,19 @@ style="width: 98%; z-index: 20; margin-left: 0.1rem !important; margin-top: -1re
     </form>
 </dialog>
 
-<dialog id="magic-skill-dialog" class="magic-skill-dialog bg-dark c-gold border border-primary rounded p-0" aria-labelledby="magic-skill-title"
-        oncancel="if(this.querySelector('form').dataset.pending === 'true') event.preventDefault()">
-    <form id="magic-skill-form" onsubmit="submitMagicSkill(event)">
-        {% csrf_token %}
-        <div class="p-3">
-            <h2 id="magic-skill-title" class="h5 mb-2"></h2>
-            <div id="magic-skill-description" class="mb-3"></div>
-            <div id="magic-skill-empowerment" class="border border-warning rounded p-2 mb-3 bg-gray" hidden>
-                <div class="fw-bold">Wzmocnienie z nadwyżki INT</div>
-                <div id="magic-skill-bonuses"></div>
-            </div>
-            <label class="d-block mb-2">
-                <input type="checkbox" class="form-check-input me-1" name="use_calculator" checked onchange="updateMagicCalculator(this.form)">
-                Wpisz parametry czaru
-            </label>
-            <fieldset id="magic-skill-values" class="row g-2 mb-3" oninput="updateMagicBalance(this.form)">
-                <label class="col-4">Obrażenia
-                    <input type="number" name="damage" min="0" class="form-control">
-                </label>
-                <label class="col-4">AP (%)
-                    <input type="number" name="ap" min="0" max="100" class="form-control">
-                </label>
-                <label class="col-4">Zasięg
-                    <input type="number" name="range" min="0" class="form-control">
-                </label>
-            </fieldset>
-            <p class="mb-2">Bilans jest stosowany automatycznie po wpisaniu parametrów. Przy 2 punktach wpisz sumę dwóch K6.</p>
-            <input type="hidden" name="advantage_used" value="0">
-            <label id="magic-skill-advantage" class="mb-2" hidden>
-                <span id="magic-skill-advantage-label"></span>
-                <input type="number" name="advantage_roll" min="1" class="form-control">
-            </label>
-            <div id="magic-skill-effect-dice"></div>
-            <p id="magic-skill-error" class="mb-0 mt-2 text-warning" role="alert"></p>
+<dialog id="skill-accuracy-dialog" class="skill-accuracy-dialog bg-dark c-gold border border-primary rounded p-3" aria-labelledby="skill-accuracy-title"
+        oncancel="if(this.querySelector('[type=submit]').disabled) event.preventDefault()">
+    <form>
+        <h2 id="skill-accuracy-title" class="h5"></h2>
+        <p id="skill-accuracy-threshold" class="mb-2"></p>
+        <label class="d-block mb-3">Końcowy wynik CEL
+            <input type="number" name="accuracy" step="1" class="form-control" required>
+        </label>
+        <p id="skill-accuracy-error" class="text-warning mb-2" role="alert"></p>
+        <div class="d-flex gap-2">
+            <button type="button" class="btn btn-danger flex-fill" onclick="this.closest('dialog').close()">Wróć</button>
+            <button type="submit" class="btn btn-primary flex-fill">Sprawdź trafienie</button>
         </div>
-        <div class="dice-input-actions d-flex gap-2 p-2 bg-dark border-top border-primary">
-            <button type="button" id="magic-skill-close" class="btn btn-danger flex-fill" onclick="this.closest('dialog').close()">Zamknij</button>
-            <button type="submit" id="magic-skill-execute" class="btn btn-primary flex-fill">Wykonaj</button>
-        </div>
-    </form>
-</dialog>
-
-<dialog id="magic-skill-result-dialog" class="magic-skill-dialog bg-dark c-gold border border-primary rounded p-3 text-center"
-        aria-labelledby="magic-skill-result-title">
-    <h2 id="magic-skill-result-title" class="h5 mb-2"></h2>
-    <p id="magic-skill-result" class="mb-3" hidden></p>
-    <form method="dialog">
-        <button type="submit" class="btn btn-success w-50" autofocus>OK</button>
     </form>
 </dialog>
 
@@ -1650,9 +1622,8 @@ function updateAttackValues(){
     document.getElementById('ammo-row').classList.toggle('d-none', !usesAmmo)
     if(usesAmmo){ updateAttackAmmoOptions(weapon?.dataset.ammoType.trim() || '') }
     document.getElementById('dice-dmg-label').textContent = `${attack.damageDice || 'Obrażenia'}:`
-    document.getElementById('dice-input-subtitle').textContent = skillAttack
-        ? [attack.range !== '' ? `Zasięg: ${attack.range}` : '', `AP: ${attack.ap}%`].filter(Boolean).join(' · ')
-        : `Zasięg: ${attack.range}`
+    document.getElementById('dice-input-subtitle').textContent = attack.range !== '' ? `Zasięg: ${attack.range}` : ''
+    document.getElementById('attack-ap').value = attack.ap
     const button = document.getElementById('alternate-attack-btn')
     button.textContent = modal.dataset.alternateAttack === 'true' ? 'Zmień na normalny atak' : 'Zmień na atak alternatywny'
     button.setAttribute('aria-pressed', modal.dataset.alternateAttack === 'true' ? 'true' : 'false')
@@ -1709,107 +1680,45 @@ function getAttackAdvantage(){
     return Math.max(-2, Math.min(2, balance))
 }
 
-function updateMagicCalculator(form){
-    const fields = document.getElementById('magic-skill-values')
-    fields.disabled = !form.elements.use_calculator.checked
-    fields.classList.toggle('d-none', fields.disabled)
-    updateMagicBalance(form)
+async function submitSkillUse(skill, accuracy){
+    const body = new FormData()
+    body.set('skill_level', skill.skillLevel)
+    body.set('mode', skill.mode)
+    if(accuracy !== undefined){ body.set('accuracy', accuracy) }
+    const response = await fetch(skill.useUrl, {
+        method: 'POST',
+        body,
+        headers: {'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value},
+    })
+    const data = await response.json()
+    syncWeaponAction('', data)
+    if(!response.ok){ throw new Error(data.error || 'Nie udało się użyć umiejętności.') }
+    if(data.limited){ syncFightSkillUses({[data.skill_id]: data.uses_left}) }
+    const message = document.createElement('span')
+    message.textContent = data.message
+    showMessage(message.innerHTML, 'success')
+    if(document.getElementById('dice-input').dataset.inFight === 'true'){
+        refreshCharacterDetailsData()
+    }
 }
 
-function updateMagicBalance(form){
-    const hasValues = form.elements.use_calculator.checked &&
-        ['damage', 'ap', 'range'].some(name => form.elements[name].value !== '')
-    const used = hasValues ? getAttackAdvantage() : 0
-    const roll = form.elements.advantage_roll
-    const sides = Math.abs(used) === 1 ? 6 : 12
-    if(Number(form.elements.advantage_used.value) !== used){ roll.value = '' }
-    form.elements.advantage_used.value = used
-    document.getElementById('magic-skill-advantage').hidden = !used
-    document.getElementById('magic-skill-advantage-label').textContent =
-        `${used < 0 ? 'Utrudnienie' : 'Przewaga'}: ${Math.abs(used) === 2 ? '2K6 (suma)' : 'K6'}`
-    roll.disabled = !used
-    roll.required = Boolean(used)
-    roll.min = Math.max(1, Math.abs(used))
-    roll.max = sides
-    const effectDice = document.getElementById('magic-skill-effect-dice')
-    effectDice.hidden = !hasValues
-    effectDice.querySelectorAll('input').forEach(input => { input.disabled = !hasValues })
-}
-
-function openMagicSkill(button){
-    const dialog = document.getElementById('magic-skill-dialog')
-    const form = document.getElementById('magic-skill-form')
-    const {skillName, skillLevel, intEmpowerment, useUrl} = button.dataset
-    form.reset()
-    form.action = new URL(useUrl, characterDetailsUrl)
-    document.getElementById('magic-skill-title').textContent = `${skillName} lvl. ${skillLevel}`
-    document.getElementById('magic-skill-description').textContent =
-        button.closest('[data-skill-card]').querySelector('[data-skill-level-description]').textContent.trim()
-    document.getElementById('magic-skill-empowerment').hidden = !intEmpowerment
-    document.getElementById('magic-skill-bonuses').textContent = intEmpowerment
-    document.getElementById('magic-skill-error').textContent = ''
-    document.getElementById('magic-skill-execute').disabled = false
-    renderEffectDisadvantageRolls(document.getElementById('magic-skill-effect-dice'))
-    updateMagicCalculator(form)
-    dialog.showModal()
-}
-
-async function submitMagicSkill(event){
+async function submitSkillAccuracy(event, skill){
     event.preventDefault()
     const form = event.currentTarget
-    const execute = document.getElementById('magic-skill-execute')
-    const close = document.getElementById('magic-skill-close')
-    const errorMessage = document.getElementById('magic-skill-error')
-    if(execute.disabled){ return }
-    execute.disabled = close.disabled = true
-    form.dataset.pending = 'true'
+    const dialog = form.closest('dialog')
+    const submit = form.querySelector('[type=submit]')
+    const cancel = form.querySelector('[type=button]')
+    const errorMessage = document.getElementById('skill-accuracy-error')
+    if(submit.disabled){ return }
+    submit.disabled = cancel.disabled = true
     errorMessage.textContent = ''
     try{
-        const response = await fetch(form.action, {method: 'POST', body: new FormData(form)})
-        const data = await response.json()
-        if(data.advantageBalance !== undefined){
-            const balance = String(data.advantageBalance)
-            document.getElementById('dice-input').dataset.advantageBalance = balance
-            const counter = document.getElementById('advantageBalance-val')
-            if(counter){
-                counter.value = balance
-                counter.defaultValue = balance
-                counter.dataset.lastSubmittedValue = balance
-            }
-        }
-        if(!response.ok){
-            if(response.status === 409){ updateMagicBalance(form) }
-            throw new Error(data.error || 'Nie udało się użyć umiejętności.')
-        }
-        if(data.limited){ syncFightSkillUses({[data.skill_id]: data.uses_left}) }
-        if(document.getElementById('dice-input').dataset.inFight === 'true'){
-            await refreshCharacterDetailsData()
-        }
-        form.closest('dialog').close()
-        if(!Object.keys(data.values).length){
-            const message = document.createElement('span')
-            message.textContent = data.message
-            showMessage(message.innerHTML, 'success')
-            return
-        }
-        const parts = []
-        if(data.values.damage !== undefined){ parts.push(`Obrażenia ${data.values.damage}`) }
-        if(data.values.ap !== undefined){ parts.push(`AP ${data.values.ap}%`) }
-        if(data.values.range !== undefined){ parts.push(`Zasięg ${data.values.range}`) }
-        if(data.modifier){ parts.push(`Bilans i efekty: ${formatSignedMod(data.modifier)}`) }
-        const result = document.getElementById('magic-skill-result')
-        document.getElementById('magic-skill-result-title').textContent = data.message
-        result.textContent = parts.join(' · ')
-        result.hidden = !parts.length
-        document.getElementById('magic-skill-result-dialog').showModal()
-    }
-    catch(error){
+        await submitSkillUse(skill, form.elements.accuracy.value)
+        dialog.close()
+    }catch(error){
         errorMessage.textContent = error.message
-    }
-    finally{
-        execute.disabled = false
-        close.disabled = false
-        form.dataset.pending = 'false'
+    }finally{
+        submit.disabled = cancel.disabled = false
     }
 }
 
@@ -2010,7 +1919,8 @@ function hasActionsForAttack(hand, reload=false, skill=null){
     const input = document.getElementById('actions-amount')
     const available = Number(input ? input.value : document.getElementById('dice-input').dataset.actionsLeft)
     if(!Number.isFinite(available) || available < cost){
-        showMessage(`Za mało akcji. ${reload ? 'Przeładowanie wymaga' : 'Atak wymaga'} ${cost} akcji. Pozostało ${available} akcji.`, 'error')
+        const action = reload ? 'Przeładowanie' : skill ? 'Użycie umiejętności' : 'Atak'
+        showMessage(`Za mało akcji. ${action} wymaga ${cost} akcji. Pozostało ${available} akcji.`, 'error')
         return false
     }
     return true
@@ -2077,7 +1987,8 @@ async function showAttackResult(){
     const advantageInput = document.getElementById('advantage-dice')
     const diceInput = document.getElementById('dice-dmg')
     const accuracyInput = document.getElementById('dice-cel')
-    if(!diceInput.reportValidity() || !accuracyInput.reportValidity() || (used && !advantageInput.reportValidity())){ return }
+    const apInput = document.getElementById('attack-ap')
+    if(!diceInput.reportValidity() || !accuracyInput.reportValidity() || !apInput.reportValidity() || (used && !advantageInput.reportValidity())){ return }
     if(ammo && (!Number.isInteger(ammoAmount) || ammoAmount < 1 || ammoAmount > Number(ammo.dataset.amount))){
         showMessage('Sprawdź ilość dostępnej amunicji.', 'error')
         return
@@ -2099,7 +2010,7 @@ async function showAttackResult(){
         ammoName: ammo ? ammo.textContent.replace(/ x\d+$/, '').trim() : 'Brak',
         ammoModifier: ammo ? Number(ammo.dataset.dmgModifier) : 1,
         ammoAp: ammo ? Number(ammo.dataset.ap) : 0,
-        ammoAmount: ammo ? ammoAmount : 0, baseAp: attackValues.ap,
+        ammoAmount: ammo ? ammoAmount : 0, baseAp: apInput.valueAsNumber,
         damagesWeapon: Boolean(weapon && document.getElementById('is-destructible').checked),
         durabilityBefore: durabilityElement ? Number(durabilityElement.closest('form').querySelector('[name=dur]').value) : null,
         effects: skill?.effects,
@@ -2210,6 +2121,7 @@ function setParryMode(parry){
     document.getElementById('dice-input-subtitle').parentElement.parentElement.classList.toggle('d-none', parry)
     document.getElementById('dice-cel').parentElement.parentElement.classList.toggle('d-none', parry)
     document.getElementById('body-target').parentElement.parentElement.classList.toggle('d-none', parry)
+    document.getElementById('attack-ap-row').classList.toggle('d-none', parry)
 }
 
 function setActionWindowSelection(selecting){
@@ -2452,7 +2364,8 @@ async function showDodgeResult(){
     finally{ button.disabled = false }
 }
 
-function openSkillAttack(button){
+async function useSkill(button){
+    if(button.disabled){ return }
     const skill = button.dataset
     const limited = skill.maxUses !== '' && Number(skill.maxUses) !== 1000
     if(limited && Number(skill.usesLeft) <= 0){
@@ -2460,6 +2373,31 @@ function openSkillAttack(button){
         return
     }
     if(!hasActionsForAttack('', false, skill)){ return }
+    if(skill.mode === 'accuracy'){
+        const dialog = document.getElementById('skill-accuracy-dialog')
+        const form = dialog.querySelector('form')
+        form.reset()
+        form.onsubmit = event => submitSkillAccuracy(event, skill)
+        document.getElementById('skill-accuracy-title').textContent = `${skill.skillName} lvl. ${skill.skillLevel}`
+        document.getElementById('skill-accuracy-threshold').textContent = [
+            `Wymagany CEL ${skill.neededAcc}`,
+            skill.range !== '' ? `zasięg ${skill.range}` : '',
+        ].filter(Boolean).join(' · ')
+        document.getElementById('skill-accuracy-error').textContent = ''
+        dialog.showModal()
+        return
+    }
+    if(skill.mode === 'use'){
+        button.disabled = true
+        try{
+            await submitSkillUse(skill)
+        }catch(error){
+            showMessage(error.message, 'error')
+        }finally{
+            button.disabled = false
+        }
+        return
+    }
     const options = []
     if(skill.triggerAttack === 'true'){
         for(const [hand, label] of [['left', 'lewa ręka'], ['right', 'prawa ręka']]){

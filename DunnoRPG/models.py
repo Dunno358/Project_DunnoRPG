@@ -291,11 +291,22 @@ class Skills_Decs(models.Model):
         parameters = {}
         for field, legacy in fields.items():
             value = getattr(self, f'{field}_lvl{level}', None)
-            # Legacy stats describe the skill itself and must never become weapon bonuses.
-            if value in (None, '') and legacy and not getattr(self, f'trigger_attack_lvl{level}', False):
+            if isinstance(value, str):
+                value = value.strip() or None
+            if value is None and legacy:
                 value = getattr(self, legacy)
+                if isinstance(value, str):
+                    value = value.strip() or None
             parameters[field] = value
         return parameters
+
+    @staticmethod
+    def attack_mode(parameters):
+        if parameters['dice'] or parameters['ap'] is not None:
+            return 'damage'
+        if parameters['needed_acc'] is not None:
+            return 'accuracy'
+        return 'use'
 
     def __str__(self):
         return self.name

@@ -45,23 +45,15 @@
             {% endif %}
         </div>
         <div class="col-3 m-0 p-0 text-center border-start border-warning">
-            {% if skill.is_offensive %}
-                <button type="button" class="btn btn-sm w-75 fw-bold {% if skill.max_uses == None or skill.max_uses == 1000 or skill.uses_left > 0 %}btn-success{% else %}btn-danger{% endif %}"
-                        data-skill-use-button data-skill-id="{{ skill.id|unlocalize }}" data-skill-name="{{ skill.skill }}" data-skill-level="{{ skill.level|unlocalize }}"
-                        data-cost="{{ skill.use_cost|unlocalize }}" data-uses-left="{{ skill.uses_left|unlocalize }}" data-max-uses="{{ skill.max_uses|default_if_none:''|unlocalize }}"
-                        data-trigger-attack="{{ skill.trigger_attack|yesno:'true,false,false' }}" data-use-ammo="{{ skill.use_ammo|yesno:'true,false,false' }}"
-                        data-range="{{ skill.range|default_if_none:''|unlocalize }}" data-dice="{{ skill.dice|default_if_none:'' }}" data-ap="{{ skill.ap|default_if_none:''|unlocalize }}"
-                        data-needed-acc="{{ skill.needed_acc|default_if_none:''|unlocalize }}" data-effects="{{ skill.effects|default_if_none:'' }}"
-                        data-damage-type="{{ skill.dmg_type|default_if_none:'' }}"
-                        data-int-empowerment="{{ skill.int_empowerment }}" onclick="openSkillAttack(this)">Użyj</button>
-            {% elif skill.is_magical %}
-                <button type="button" class="btn btn-sm w-75 fw-bold {% if skill.max_uses == None or skill.uses_left > 0 %}btn-success{% else %}btn-danger{% endif %}"
-                        data-skill-use-button data-skill-name="{{ skill.skill }}" data-skill-level="{{ skill.level }}"
-                        data-int-empowerment="{{ skill.int_empowerment }}" data-use-url="use-skill/{{ skill.id }}"
-                        onclick="openMagicSkill(this)">Użyj</button>
-            {% elif skill.max_uses != None %}
-                <a data-skill-use-button class='btn btn-sm w-75 fw-bold {% if skill.uses_left > 0 %}btn-success{% else %}btn-danger{% endif %}' style="color: #c6ffce;" href='use-skill/{{ skill.id }}'>Użyj</a>
-            {% endif %}
+            <button type="button" class="btn btn-sm w-75 fw-bold {% if skill.max_uses == None or skill.max_uses == 1000 or skill.uses_left > 0 %}btn-success{% else %}btn-danger{% endif %}"
+                    data-skill-use-button data-skill-id="{{ skill.id|unlocalize }}" data-skill-name="{{ skill.skill }}" data-skill-level="{{ skill.level|unlocalize }}"
+                    data-mode="{{ skill.attack_mode }}" data-use-url="{% url 'use_skill' view.kwargs.id skill.id %}"
+                    data-cost="{{ skill.use_cost|unlocalize }}" data-uses-left="{{ skill.uses_left|unlocalize }}" data-max-uses="{{ skill.max_uses|default_if_none:''|unlocalize }}"
+                    data-trigger-attack="{{ skill.trigger_attack|yesno:'true,false,false' }}" data-use-ammo="{{ skill.use_ammo|yesno:'true,false,false' }}"
+                    data-range="{{ skill.range|default_if_none:''|unlocalize }}" data-dice="{{ skill.dice|default_if_none:'' }}" data-ap="{{ skill.ap|default_if_none:''|unlocalize }}"
+                    data-needed-acc="{{ skill.needed_acc|default_if_none:''|unlocalize }}" data-effects="{{ skill.effects|default_if_none:'' }}"
+                    data-damage-type="{{ skill.dmg_type|default_if_none:'' }}"
+                    data-int-empowerment="{{ skill.int_empowerment }}" onclick="useSkill(this)">Użyj</button>
         </div>
     </div>
 
@@ -84,6 +76,9 @@
             <div class="col m-0 p-0 text-center border-start border-warning">AP: {{ skill.ap }}</div>
         {% endif %}
     </div>
+    {% if skill.int_empowerment and skill.attack_mode != 'damage' %}
+        <div class="text-center text-white-50 mt-1">{{ skill.int_empowerment }}</div>
+    {% endif %}
     {% if skill.effects %}
         <div class="text-center text-white-50 mt-1">Efekty: {{ skill.effects|itemSkillWithLinks }}</div>
     {% endif %}

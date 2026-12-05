@@ -5,7 +5,6 @@ from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth.models import User
 from django.db import transaction
-from django.apps import apps
 from django.db.models import Q
 from django.db.models.functions import Lower
 from django.db.models.query import QuerySet
@@ -1266,13 +1265,14 @@ class CharacterDetails(DetailView):
             if skill_description is None:
                 continue
             level = skill['level']
-            skill.update(skill_description.attack_parameters(level))
+            parameters = skill_description.attack_parameters(level)
+            skill.update(parameters)
+            skill['attack_mode'] = skill_description.attack_mode(parameters)
             skill['original_id'] = skill_description.pk
             skill['original_desc'] = skill_description.desc
             skill['level_desc'] = getattr(skill_description, f'level{level}', '')
             skill['max_uses'] = getattr(skill_description, f'useslvl{level}', None)
             skill['use_cost'] = skill_description.use_cost
-            skill['is_offensive'] = skill_description.is_offensive
             category = (skill_description.category or '').strip().casefold()
             skill['is_magical'] = category == 'magical'
             if skill['is_magical']:
@@ -1494,14 +1494,16 @@ def confirm_attack(request, char_id):
                 models.Skills.objects.select_for_update(), id=skill_id, owner=char.owner, character=char.name,
             )
             details = models.Skills_Decs.objects.filter(name=skill.skill).order_by('category', 'pk').first()
-            if details is None or not details.is_offensive or skill.level not in (1, 2, 3, 4):
+            if details is None or skill.level not in (1, 2, 3, 4):
                 return JsonResponse({'error': 'Ta umiejętność nie wykonuje ataku.'}, status=400)
+            skill_parameters = details.attack_parameters(skill.level)
+            if details.attack_mode(skill_parameters) != 'damage':
+                return JsonResponse({'error': 'Ta umiejętność nie korzysta z tego formularza ataku.'}, status=400)
             if request.POST.get('skill_level', str(skill.level)) != str(skill.level):
                 return JsonResponse({'error': 'Poziom umiejętności się zmienił. Otwórz ponownie formularz ataku.'}, status=409)
             limited = getattr(details, f'useslvl{skill.level}') not in (None, 1000)
             if limited and skill.uses_left <= 0:
                 return JsonResponse({'error': 'Brak dostępnych użyć tej umiejętności.'}, status=400)
-            skill_parameters = details.attack_parameters(skill.level)
 
         weapon = description = None
         requires_reload = False
@@ -3296,87 +3298,56 @@ def magical_skill_empowerment(character, level, requirement_text):
     )
 
 
-def execute_magical_skill(request, character, skill, details):
+@require_POST
+@transaction.atomic
+def char_use_skill(request, char_id, skill_id):
+    char = get_object_or_404(models.Character.objects.select_for_update(), id=char_id)
+    if not request.user.is_authenticated or (char.owner != request.user.username and not request.user.is_superuser):
+        return JsonResponse({'error': 'Brak dostępu do postaci.'}, status=403)
+    skill = get_object_or_404(
+        models.Skills.objects.select_for_update(), id=skill_id, owner=char.owner, character=char.name,
+    )
+    details = models.Skills_Decs.objects.filter(name=skill.skill).order_by('category', 'pk').first()
+    if details is None:
+        return JsonResponse({'error': 'Brak opisu tej umiejętności.'}, status=400)
+    if request.POST.get('skill_level', str(skill.level)) != str(skill.level):
+        return JsonResponse({'error': 'Poziom umiejętności się zmienił. Wybierz ją ponownie.'}, status=409)
+    parameters = details.attack_parameters(skill.level)
+    mode = details.attack_mode(parameters)
+    if mode == 'damage' or request.POST.get('mode') != mode:
+        return JsonResponse({'error': 'Parametry umiejętności się zmieniły. Wybierz ją ponownie.'}, status=409)
     max_uses = getattr(details, f'useslvl{skill.level}', None)
     limited = max_uses not in (None, 1000)
     if limited and skill.uses_left <= 0:
         return JsonResponse({'error': 'Brak dostępnych użyć tej umiejętności.'}, status=400)
+    cost = details.use_cost if char.inFight else 0
+    if char.actionLeft < cost:
+        return JsonResponse({'error': f'Za mało akcji. Użycie wymaga {cost:g} akcji.',
+                             'actionLeft': char.actionLeft}, status=400)
 
-    balance = character.advantageBalance
-    expected = max(-2, min(2, balance))
-    try:
-        values = {}
-        if request.POST.get('use_calculator') == 'on':
-            for name in ('damage', 'ap', 'range'):
-                raw = request.POST.get(name, '').strip()
-                if raw:
-                    value = int(raw)
-                    if value < 0 or (name == 'ap' and value > 100):
-                        raise ValueError
-                    values[name] = value
-        use_balance = bool(values)
-        used = int(request.POST.get('advantage_used', 0)) if use_balance else 0
-        if use_balance and used != expected:
-            return JsonResponse({'error': 'Bilans przewag się zmienił. Sprawdź aktualny rzut.',
-                                 'advantageBalance': balance}, status=409)
-        modifier = 0
-        if used:
-            roll = int(request.POST.get('advantage_roll', ''))
-            if not balance_roll_valid(used, roll):
-                raise ValueError
-            modifier = roll if used > 0 else -roll
-        if values:
-            if not valid_disadvantage_rolls(request, character):
-                return JsonResponse({'error': 'Efekty zmieniły się. Otwórz formularz ponownie.'}, status=409)
-            modifier += sum(map(int, request.POST.getlist('effect_advantage')))
-            modifier -= sum(map(int, request.POST.getlist('effect_disadvantage')))
-    except (TypeError, ValueError):
-        return JsonResponse({'error': 'Sprawdź wpisane wartości i wynik rzutu.'}, status=400)
+    message = f'Użyto {skill.skill} lvl. {skill.level}.'
+    if mode == 'accuracy':
+        try:
+            accuracy = int(request.POST.get('accuracy', ''))
+        except ValueError:
+            return JsonResponse({'error': 'Wpisz całkowity wynik CEL.'}, status=400)
+        required = parameters['needed_acc']
+        hit = accuracy >= required
+        message += f' {"Trafiono" if hit else "Chybiono"} (CEL {accuracy}/{required}).'
 
-    if 'damage' in values:
-        values['damage'] = max(0, values['damage'] + modifier)
-    if used:
-        character.advantageBalance -= used
-        character.save(update_fields=['advantageBalance'])
+    if cost:
+        char.actionLeft -= cost
+        char.save(update_fields=['actionLeft'])
     if limited:
         skill.uses_left -= 1
         skill.save(update_fields=['uses_left'])
-    spend_combat_nourishment(character)
+    spend_combat_nourishment(char)
+    result = {'message': message, 'actionLeft': char.actionLeft,
+              'limited': limited, 'uses_left': skill.uses_left, 'skill_id': skill.pk}
+    if mode == 'accuracy':
+        result['hit'] = hit
+    return JsonResponse(result)
 
-    return JsonResponse({
-        'message': f'Użyto {skill.skill} lvl. {skill.level}.',
-        'uses_left': skill.uses_left, 'skill_id': skill.pk, 'limited': limited,
-        'advantageBalance': character.advantageBalance, 'modifier': modifier, 'values': values,
-    })
-
-
-@transaction.atomic
-def char_use_skill(request, **kwargs):
-    char = get_object_or_404(models.Character.objects.select_for_update(), id=kwargs['char_id'])
-    if not request.user.is_authenticated or (char.owner != request.user.username and not request.user.is_superuser):
-        return JsonResponse({'error': 'Brak dostępu do postaci.'}, status=403)
-    skill = get_object_or_404(
-        models.Skills.objects.select_for_update(), id=kwargs['skill_id'], owner=char.owner, character=char.name,
-    )
-    details = models.Skills_Decs.objects.filter(name=skill.skill).order_by('category', 'pk').first()
-    if details and details.is_offensive:
-        return JsonResponse({'error': 'Użyj formularza ataku tej umiejętności.'}, status=400)
-    category = details.category if details else skill.category
-    magical = (category or '').strip().casefold() == 'magical'
-    if request.method == 'POST':
-        if not magical or details is None:
-            return JsonResponse({'error': 'Ten formularz obsługuje umiejętności magiczne.'}, status=400)
-        return execute_magical_skill(request, char, skill, details)
-
-    if skill.uses_left != 0:
-        skill.uses_left -= 1
-        skill.save(update_fields=['uses_left'])
-        spend_combat_nourishment(char)
-        message = f'Użyto {skill.skill} lvl. {skill.level}.' if magical else f'Used {skill.skill}.'
-        messages.warning(request, message)
-    else:
-        messages.error(request, f'No uses left for {skill.skill}.')
-    return redirect('character_detail', char.id)
 
 def change_skill_uses(request, **kwargs):
     if request.method != 'POST':
@@ -3846,9 +3817,9 @@ class ItemsView(ListView):
                         context[names[x]] = models.Items.objects.filter(type=types[x], found=True).order_by(Lower('name'))
         else:
             context.update(self.get_inventory_context())
-            context['all_items'] = models.Items.objects.order_by('name')
             context['can_transfer'] = can_transfer_inventory(self.request.user, self.character)
             if context['can_transfer']:
+                context['all_items'] = inventory_add_items(self.request.user).order_by(Lower('name'))
                 context['characters'] = models.Character.objects.filter(
                     hidden=False, type__iexact='Player',
                 ).exclude(pk=self.character.pk).values('id', 'name')
@@ -3919,6 +3890,55 @@ class ItemsView(ListView):
         ]
         context['transfer_items'] = sorted(transfer_items, key=lambda item: (item["name"] or "").lower())
         return context
+
+
+def inventory_add_items(user):
+    items = models.Items.objects.exclude(name__isnull=True).exclude(name='')
+    if not user.is_superuser:
+        items = items.filter(found=True, unobtainable=False)
+    return items
+
+
+def add_inventory_stack(character, item, amount, durability):
+    if not 1 <= amount <= 2_147_483_647:
+        raise ValueError('Wpisz prawidłową ilość przedmiotów.')
+    if not can_add_item_to_eq_by_limits(character, item, amount):
+        raise ValueError(f'W ekwipunku można mieć maksymalnie {MAX_BAG_ITEMS_IN_EQ} torby.')
+
+    weight = item.weight * amount
+    if get_character_current_weight(character) + weight > get_character_max_weight(character):
+        raise ValueError(f'Za mało miejsca w ekwipunku na {item.name} × {amount}.')
+    models.Eq.objects.create(
+        owner=character.owner, character=character.name, name=item.name,
+        type=item.type or 'Other', weight=weight, amount=amount,
+        durability=max(0, clamp_item_durability(item, durability)),
+    )
+
+
+@require_POST
+@transaction.atomic
+def add_inventory_item(request, char_id):
+    character = get_object_or_404(models.Character.objects.select_for_update(), pk=char_id)
+    if not can_transfer_inventory(request.user, character):
+        return HttpResponse('Brak dostępu do ekwipunku tej postaci.', status=403)
+    try:
+        item_id = int(request.POST.get('item', ''))
+        amount = int(request.POST.get('amount', ''))
+        durability = int(request.POST.get('durability', ''))
+    except ValueError:
+        messages.error(request, 'Sprawdź przedmiot, ilość i wytrzymałość.')
+        return redirect('items', char_id=char_id)
+    if not 1 <= item_id <= 9_223_372_036_854_775_807 or not 0 <= durability <= 2_147_483_647:
+        messages.error(request, 'Sprawdź przedmiot i wytrzymałość.')
+        return redirect('items', char_id=char_id)
+    item = get_object_or_404(inventory_add_items(request.user), pk=item_id)
+    try:
+        add_inventory_stack(character, item, amount, durability)
+    except ValueError as error:
+        messages.error(request, str(error))
+    else:
+        messages.success(request, f'Dodano {item.name} × {amount}.')
+    return redirect('items', char_id=char_id)
 
 
 class InventoryTransferView(ItemsView):
@@ -4541,109 +4561,72 @@ class makeRequest(APIView):
         reverse_url = reverse(kwargs['to_reverse'], args=(id,))
         return redirect(reverse_url)
     
+def accept_gm_request(pending):
+    operation, _, value = pending.title.partition('-')
+    operation = operation.lower()
+    if operation == 'downgrade':
+        item_model = {'CharItems': models.CharItems, 'Eq': models.Eq}.get(pending.model)
+        item = item_model.objects.select_for_update().filter(pk=pending.object1_id).first() if item_model else None
+        if item is None:
+            raise ValueError('Nie znaleziono przedmiotu.')
+        item.durability -= 1
+        item.save(update_fields=['durability'])
+        return
+
+    if operation not in ('change_to', 'eq_add'):
+        raise ValueError('Nieobsługiwane zgłoszenie.')
+    char = models.Character.objects.select_for_update().filter(pk=pending.char_id).first()
+    if char is None:
+        raise ValueError('Nie znaleziono postaci.')
+    if operation == 'change_to':
+        field = {'hp': 'HP', 'coins': 'coins'}.get(pending.field)
+        if field is None:
+            raise ValueError('Nieobsługiwane pole postaci.')
+        try:
+            number = float(value) if field == 'coins' else int(value)
+            if not math.isfinite(number) or (field == 'HP' and not -2_147_483_648 <= number <= 2_147_483_647):
+                raise ValueError
+        except (ValueError, OverflowError):
+            raise ValueError('Nieprawidłowa wartość zgłoszenia.') from None
+        setattr(char, field, number)
+        char.save(update_fields=[field])
+        return
+
+    item = models.Items.objects.filter(pk=pending.object1_id).first()
+    if item is None:
+        raise ValueError('Nie znaleziono przedmiotu.')
+    add_inventory_stack(char, item, pending.amount, clamp_item_durability(item, value.removesuffix('dur')))
+
+
 class RequestHandling(APIView):
-    def get(self, request, **kwargs):
-        if request.user.is_superuser:
-            
-            if kwargs['status'] == 0:
-                if kwargs['all']:
-                    for rq_object in models.Requests.objects.all():
-                        rq_object.delete()
-                else:
-                    get_object_or_404(models.Requests, id=kwargs['rq_id']).delete()
-                    
-            else:
-                if kwargs['all']:
-                    for rq_object in models.Requests.objects.all():
-                        rq_op = rq_object.title.split('-')[0].lower()
-                        for listed_model in apps.get_models():
-                            if listed_model.__name__ == rq_object.model:
-                                obj1 = listed_model.objects.filter(id=rq_object.object1_id).first()
-                                obj2 = listed_model.objects.filter(id=rq_object.object2_id).first()
-                                
-                                if rq_op == 'downgrade':
-                                    if obj1 != None:
-                                        obj1.durability -= 1
-                                        obj1.save()
-                                        rq_object.delete()
-                                elif rq_op == 'change_to':
-                                    val = rq_object.title.split('-')[1]
-                                    char = get_object_or_404(models.Character, id=rq_object.char_id)
-                                    if rq_object.field == 'hp':
-                                        char.HP = val
-                                    elif rq_object.field == 'coins':
-                                        char.coins = val
-                                    char.save()
-                                    rq_object.delete()
-                                elif rq_op == "eq_add":
-                                    dur = rq_object.title.split('-')[1][:-3]
-                                    char = get_object_or_404(models.Character, id=rq_object.char_id)
-                                    itemDesc = models.Items.objects.get(id=rq_object.object1_id)
-                                    dur = clamp_item_durability(itemDesc, dur)
+    @transaction.atomic
+    def post(self, request, rq_id, status, all):
+        if not request.user.is_superuser:
+            return JsonResponse({'error': 'Brak dostępu do panelu GM.'}, status=403)
+        if status not in (0, 1) or all not in (0, 1):
+            return JsonResponse({'error': 'Nieprawidłowa operacja.'}, status=400)
 
-                                    max_weight = get_character_max_weight(char)
-                                    current_weight = get_character_current_weight(char)
+        requests = models.Requests.objects.select_for_update().order_by('pk')
+        if not all:
+            requests = requests.filter(pk=rq_id)
+        removed_ids = []
+        errors = []
+        for pending in requests:
+            if status:
+                try:
+                    accept_gm_request(pending)
+                except ValueError as error:
+                    errors.append(str(error))
+                    continue
+            removed_ids.append(pending.pk)
+            pending.delete()
 
-                                    if current_weight+itemDesc.weight <= max_weight:
-                                        models.Eq.objects.create(
-                                            owner = char.owner,
-                                            character = char.name,
-                                            name = itemDesc.name,
-                                            type = itemDesc.type,
-                                            weight = itemDesc.weight,
-                                            durability = dur,
-                                            amount = rq_object.amount
-                                        )
-                                        rq_object.delete()
-                                    else:
-                                        messages.error(request, f'Not enough space for {itemDesc.name}. ({current_weight}/{max_weight}kg)')
-                else:  
-                    rq = get_object_or_404(models.Requests, id=kwargs['rq_id'])
-                    rq_op = rq.title.split('-')[0].lower()       
-                    for listed_model in apps.get_models():
-                        if listed_model.__name__ == rq.model:
-                            obj1 = listed_model.objects.filter(id=rq.object1_id).first()
-                            obj2 = listed_model.objects.filter(id=rq.object2_id).first()
-                            
-                            if rq_op == 'downgrade':
-                                if obj1 != None:
-                                    obj1.durability -= 1
-                                    obj1.save()
-                                    rq.delete()
-                            elif rq_op == 'change_to':
-                                val = rq.title.split('-')[1]
-                                char = get_object_or_404(models.Character, id=rq.char_id)
-                                if rq.field == 'hp':
-                                    char.HP = val
-                                elif rq.field == 'coins':
-                                    char.coins = val
-                                char.save()
-                                rq.delete()                                    
-                            elif rq_op == "eq_add":
-                                dur = rq.title.split('-')[1][:-3]
-                                char = get_object_or_404(models.Character, id=rq.char_id)
-                                itemDesc = models.Items.objects.get(id=rq.object1_id)
-                                dur = clamp_item_durability(itemDesc, dur)
-                                
-                                max_weight = get_character_max_weight(char)
-                                current_weight = get_character_current_weight(char)
+        if is_partial_request(request):
+            return JsonResponse({'removed_ids': removed_ids, 'count': models.Requests.objects.count(), 'errors': errors})
+        for error in errors:
+            messages.error(request, error)
+        return redirect('gm_panel')
 
-                                if current_weight+itemDesc.weight <= max_weight:
-                                    models.Eq.objects.create(
-                                        owner = char.owner,
-                                        character = char.name,
-                                        name = itemDesc.name,
-                                        type = itemDesc.type,
-                                        weight = itemDesc.weight,
-                                        durability = dur,
-                                        amount = rq.amount
-                                    )
-                                    rq.delete()
-                                else:
-                                    messages.error(request, f'Not enough space for {itemDesc.name}. ({current_weight}/{max_weight}kg)')   
-        if "/gmpanel/" not in request.META['HTTP_REFERER']:
-            return redirect(request.META['HTTP_REFERER'])                     
-        return redirect('/dunnorpg/gmpanel')
 
 class AddEffect(APIView):
     def post(self,request,**kwargs):

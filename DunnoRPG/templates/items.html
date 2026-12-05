@@ -1,4 +1,5 @@
 {% extends 'master.html' %}
+{% load l10n %}
 
 {% block title %}{% if view.kwargs.char_id != 0 and character %}[Eq] {{ character.name }} | DunnoRPG{% else %}Items | DunnoRPG{% endif %}{% endblock title %}
 
@@ -21,9 +22,8 @@
 <script>
     $(document).ready(function() {
         $('#selected-eq-add').select2({
-            width: 'resolve',
-            placeholder: "Select an item",
-            allowClear: true
+            width: '100%',
+            placeholder: 'Wybierz przedmiot'
         });
         $('#item-type-search').select2({
             width: 'resolve'
@@ -502,41 +502,30 @@
         {% include 'dunnorpg/items_results.html' %}
     </div>
 
-    {% if view.kwargs.char_id != 0 %}
-        <div class='row bg-dark bg-opacity-75 rounded m-2 p-2 text-center ms-0 ps-0'>
-            <h1 onclick='show_or_hideById("adding-item", true, this)' class='col text-info fa fa-plus bg-dark p-2 border border-primary rounded'></h1>
-            <div id='adding-item' class='row d-none w-100 m-0 p-0'>
-                <div class="row w-100 m-0 p-0">
-                    <div class="col">
-                        <select id='selected-eq-add' class='bg-dark rounded border border-warning c-gold p-1 text-center'>
-                            {% for item in all_items %}
-                            <option id='{{ item.id }}' value='{{ item.name }}'>{{ item.name }}</option>
-                            {% endfor %}
-                        </select>
-                    </div>
+    {% if can_transfer and all_items %}
+        <details class="bg-dark bg-opacity-75 rounded border border-primary m-2 p-3 c-gold">
+            <summary class="h5 mb-0">Dodaj przedmiot</summary>
+            <form method="post" action="{% url 'add_inventory_item' character.pk %}" class="row g-2 align-items-end mt-1">
+                {% csrf_token %}
+                <label class="col-12 col-md-5">Przedmiot
+                    <select id="selected-eq-add" name="item" class="form-select" required>
+                        <option value="">Wybierz przedmiot</option>
+                        {% for item in all_items %}
+                            <option value="{{ item.pk|unlocalize }}">{{ item.name }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                <label class="col-6 col-md-2">Wytrzymałość
+                    <input name="durability" type="number" min="0" value="50" class="form-control" required>
+                </label>
+                <label class="col-6 col-md-2">Ilość
+                    <input name="amount" type="number" min="1" value="1" class="form-control" required>
+                </label>
+                <div class="col-12 col-md-3">
+                    <button type="submit" class="btn btn-success w-100">Dodaj do ekwipunku</button>
                 </div>
-                
-                <div class="row w-100 m-0 p-0">
-                    <div class="col">
-                        <span class="c-gold h6 ms-3">Wytrzymałość:</span>
-                        <input id='selected-eq-add-dur' type='number' min="0" placeholder='Item durability here :)' class='w-25 bg-dark bg-gradient c-gold m-3 text-center' value='50'/>
-                    </div>
-                </div>
-
-                <div class="row w-100 m-0 p-0">
-                    <div class="col">
-                        <span class="c-gold h6 ms-3">Ilość:</span>
-                        <input id='selected-eq-add-amount' type='number' min="1" placeholder='Item amount here :)' class='w-25 bg-dark bg-gradient c-gold m-3 mt-0 text-center' value=1 />
-                    </div>
-                </div>
-
-                <div class="row w-100 m-0 p-0">
-                    <div class="col">
-                        <a onclick='makeAddToEqRequest()' class='btn btn-success m-3'>Poproś o przedmiot</a>
-                    </div>
-                </div>
-            </div>
-        </div>
+            </form>
+        </details>
     {% endif %}
     
 </div>
@@ -595,11 +584,6 @@
     }
     const animalCategories = ['animal', 'animal_armor']
     const itemCategoryIds = ['Broń', 'Hełmy', 'Napierśniki', 'Buty', 'Rękawice', 'Amulety', 'Akcesoria', 'Amunicja', 'Wierzchowce', 'Inne']
-
-    const addDurabilityInput = document.getElementById('selected-eq-add-dur')
-    if(addDurabilityInput){
-        addDurabilityInput.oninput = () => addDurabilityInput.setAttribute('value', addDurabilityInput.value)
-    }
 
     document.getElementById('catalogue-search-form')?.addEventListener('dynamic-search-updated', () => {
         hideItemCategoryLists()
@@ -1184,17 +1168,6 @@
         event.preventDefault()
         event.stopPropagation()
         window.open(icon.dataset.adminUrl, "_blank", "noopener")
-    }
-
-    function makeAddToEqRequest(){
-        chid = document.getElementById('chid').innerHTML
-        dur = document.getElementById('selected-eq-add-dur').value
-        amount = document.getElementById('selected-eq-add-amount').value
-        it1 = document.getElementById('selected-eq-add')
-        it1 = it1.options[it1.selectedIndex].id
-
-        url = '/dunnorpg/makerequest/'+chid+';Items;Items;'+it1+';0;Equipment;eq_add-'+dur+'dur;items'+';'+amount
-        window.location.replace(url)
     }
 </script>
 

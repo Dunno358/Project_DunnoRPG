@@ -1,5 +1,6 @@
 {% extends 'master.html' %}
 {% load filters %}
+{% load l10n %}
 
 {% block title %}GM | DunnoRPG{% endblock title %}
 
@@ -29,39 +30,78 @@
     });
 </script>
 
+<form method="post" id="gm-requests-form" onsubmit="handleGMRequest(event)">
+    {% csrf_token %}
 <div name='Req-Btn' class='container mt-3'>
     <div onclick='showOrHideBlock(this,"requests-block")' class='row bg-dark rounded border border-primary' id='requests-btn'>
         <div class='col text-end mt-3 mb-2'>
-            <a href='rq0-0-1' class='btn btn-sm btn-danger btn-outline-danger text-black'>Decline all</a>
+            <button type="submit" formaction="{% url 'handling_request' 0 0 1 %}" onclick="event.stopPropagation()" class="btn btn-sm btn-danger btn-outline-danger text-black">Decline all</button>
         </div>        
         <div class='col c-gold p-2 text-center'>
             <span class='d-inline-flex'>
                 <h1>Requests</h1>
-                {% if requests.count > 0 %}
-                    <p class='circle ms-3 text-center'>{{ requests.count }}</p>
-                {% endif %}
+                {% with count=requests.count %}
+                    <p id="gm-requests-count" class="circle ms-3 text-center{% if not count %} d-none{% endif %}">{{ count }}</p>
+                {% endwith %}
             </span>
         </div>
         <div class='col mt-3 mb-2'>
-            <a href='rq0-1-1' class='btn btn-sm btn-success btn-outline-success text-black'>Accept all</a>
+            <button type="submit" formaction="{% url 'handling_request' 0 1 1 %}" onclick="event.stopPropagation()" class="btn btn-sm btn-success btn-outline-success text-black">Accept all</button>
         </div>  
     </div>
 </div>
 
 <div id='requests-block' class='container bg-dark rounded border border-primary mt-3'>
     {% for rq in requests %}
-        <div class='row m-2 p-2 border border-warning'>
+        <div id="gm-request-{{ rq.id|unlocalize }}" class='row m-2 p-2 border border-warning'>
             <span class='col c-gold text-center'>
                 <i>[{{ rq.from_user }}] {{ rq.char_id|getCharacterName }}:</i> <b>[1]</b>{{ rq.model|getObjectName:rq.object1_id }} <b>[2]</b>{{ rq.objects_model|getObjectName:rq.object2_id }}
                 | <u>{{ rq.field }} {{ rq.title }}</u>
             </span>
             <span class='col-4 text-center'>
-                <a href='rq{{ rq.id }}-0-0' class='text-end btn btn-danger btn-outline-danger text-black'>Decline</a>
-                <a href='rq{{ rq.id }}-1-0' class='text-end btn btn-success btn-outline-success text-black'>Accept</a>
+                <button type="submit" formaction="{% url 'handling_request' rq.id 0 0 %}" class="btn btn-danger btn-outline-danger text-black">Decline</button>
+                <button type="submit" formaction="{% url 'handling_request' rq.id 1 0 %}" class="btn btn-success btn-outline-success text-black">Accept</button>
             </span>
         </div>
     {% endfor %}
 </div>
+
+    <p id="gm-requests-error" role="alert" class="container text-warning mt-2" hidden></p>
+</form>
+
+<script>
+    async function handleGMRequest(event){
+        event.preventDefault()
+        const form = event.currentTarget
+        const action = event.submitter?.formAction
+        if(!action || form.dataset.pending === 'true'){ return }
+        const errorMessage = document.getElementById('gm-requests-error')
+        const buttons = form.querySelectorAll('button[type=submit]')
+        errorMessage.hidden = true
+        form.dataset.pending = 'true'
+        buttons.forEach(button => { button.disabled = true })
+        try{
+            const response = await fetch(action, {
+                method: 'POST',
+                body: new FormData(form),
+                headers: {'X-Requested-With': 'XMLHttpRequest'},
+            })
+            const data = await response.json()
+            if(!response.ok){ throw new Error(data.error || 'Nie udało się obsłużyć zgłoszenia.') }
+            data.removed_ids.forEach(id => document.getElementById(`gm-request-${id}`)?.remove())
+            const count = document.getElementById('gm-requests-count')
+            count.textContent = data.count
+            count.classList.toggle('d-none', data.count === 0)
+            if(data.errors.length){ throw new Error(data.errors.join(' ')) }
+        }catch(error){
+            errorMessage.textContent = error.message
+            errorMessage.hidden = false
+        }finally{
+            form.dataset.pending = 'false'
+            buttons.forEach(button => { button.disabled = false })
+        }
+    }
+</script>
 
 <details id="gm-notes" class="container bg-dark rounded border border-warning mt-3 p-3 c-gold">
     <summary class="h5 mb-0">Notatki GM</summary>
