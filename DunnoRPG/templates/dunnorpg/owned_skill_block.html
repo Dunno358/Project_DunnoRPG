@@ -52,6 +52,7 @@
                     data-trigger-attack="{{ skill.trigger_attack|yesno:'true,false,false' }}" data-use-ammo="{{ skill.use_ammo|yesno:'true,false,false' }}"
                     data-range="{{ skill.range|default_if_none:''|unlocalize }}" data-dice="{{ skill.dice|default_if_none:'' }}" data-ap="{{ skill.ap|default_if_none:''|unlocalize }}"
                     data-needed-acc="{{ skill.needed_acc|default_if_none:''|unlocalize }}" data-effects="{{ skill.effects|default_if_none:'' }}"
+                    data-accuracy-bonus-sides="{{ skill.accuracy_bonus_sides|unlocalize }}"
                     data-damage-type="{{ skill.dmg_type|default_if_none:'' }}"
                     data-int-empowerment="{{ skill.int_empowerment }}" onclick="useSkill(this)">Użyj</button>
         </div>
@@ -67,7 +68,7 @@
             <div class="col m-0 p-0 text-center border-start border-warning">Zasięg: {{ skill.range }}</div>
         {% endif %}
         {% if skill.needed_acc != None %}
-            <div class="col m-0 p-0 text-center border-start border-warning">CEL: {{ skill.needed_acc }}</div>
+            <div class="col m-0 p-0 text-center border-start border-warning">{% if skill.trigger_attack %}Bonus do CEL{% else %}Wym. CEL{% endif %}: {{ skill.needed_acc }}</div>
         {% endif %}
         {% if skill.dice %}
             <div class="col m-0 p-0 text-center border-start border-warning">{{ skill.dice }}</div>

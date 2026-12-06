@@ -383,6 +383,13 @@ style="width: 98%; z-index: 20; margin-left: 0.1rem !important; margin-top: -1re
         </div>
     </div>
 
+    <div class="row m-0 p-2 d-none" id="skill-accuracy-bonus-row">
+        <div class="col"><label for="skill-accuracy-bonus" id="skill-accuracy-bonus-label"></label></div>
+        <div class="col">
+            <input type="number" id="skill-accuracy-bonus" required min="1" class="w-75 text-center border border-warning bg-gray c-gold rounded p-1 ms-4">
+        </div>
+    </div>
+
     <div class="row m-0 p-2 d-none" id="critical-choice-row">
         <div class="col"><label for="critical-piercing-choice">Przebicie:</label></div>
         <div class="col">
@@ -405,7 +412,7 @@ style="width: 98%; z-index: 20; margin-left: 0.1rem !important; margin-top: -1re
     <div class="row m-0 p-2" id="attack-ap-row">
         <div class="col"><label for="attack-ap">AP (%)</label></div>
         <div class="col">
-            <input type="number" id="attack-ap" step="any" required class="w-75 text-center border border-warning bg-gray c-gold rounded p-1 ms-4">
+            <input type="number" id="attack-ap" step="any" max="100" required class="w-75 text-center border border-warning bg-gray c-gold rounded p-1 ms-4">
         </div>
     </div>
 
@@ -1573,7 +1580,9 @@ function getAttackValues(hand){
             values.damageDice = weapon ? `${values.damageDice} ${/^[+-]/.test(bonus) ? bonus : '+ ' + bonus}` : bonus
         }
         values.ap += Number(skillAttack.ap)
-        if(skillAttack.neededAcc !== ''){ values.neededAccuracy = Number(skillAttack.neededAcc) }
+        if(skillAttack.triggerAttack !== 'true' && skillAttack.neededAcc !== ''){
+            values.neededAccuracy = Number(skillAttack.neededAcc)
+        }
         if(skillAttack.range !== ''){ values.range = skillAttack.range }
     }
     return values
@@ -1623,7 +1632,8 @@ function updateAttackValues(){
     if(usesAmmo){ updateAttackAmmoOptions(weapon?.dataset.ammoType.trim() || '') }
     document.getElementById('dice-dmg-label').textContent = `${attack.damageDice || 'Obrażenia'}:`
     document.getElementById('dice-input-subtitle').textContent = attack.range !== '' ? `Zasięg: ${attack.range}` : ''
-    document.getElementById('attack-ap').value = attack.ap
+    const apInput = document.getElementById('attack-ap')
+    apInput.value = Math.min(attack.ap, Number(apInput.max))
     const button = document.getElementById('alternate-attack-btn')
     button.textContent = modal.dataset.alternateAttack === 'true' ? 'Zmień na normalny atak' : 'Zmień na atak alternatywny'
     button.setAttribute('aria-pressed', modal.dataset.alternateAttack === 'true' ? 'true' : 'false')
@@ -1649,10 +1659,12 @@ function getRequiredAttackAccuracy(hand){
 function updateAttackAccuracy(){
     const hand = document.getElementById('dice-input').dataset.attackHand
     const {neededAccuracy} = getRequiredAttackAccuracy(hand)
-    document.getElementById('dice-input-accuracy').textContent = `Wym. celność: ${neededAccuracy}`
+    const bonusSides = Number(skillAttack?.accuracyBonusSides || 0)
+    const roll = bonusSides ? ` · Rzut: K20 + K${bonusSides}` : ''
+    document.getElementById('dice-input-accuracy').textContent = `Wym. celność: ${neededAccuracy}${roll}`
 }
 
-function isHit(hand, advantageRoll, disadvantage){
+function isHit(hand, advantageRoll, disadvantage, skillBonus){
     const dice = Number(document.getElementById('dice-cel').value)
     const target = document.getElementById('body-target')
     const {baseAccuracy, penalty, neededAccuracy} = getRequiredAttackAccuracy(hand)
@@ -1662,10 +1674,10 @@ function isHit(hand, advantageRoll, disadvantage){
     const accuracy = parseDisplayedNumber('stat-CEL')
     const modifier = parseDisplayedNumber('stat-CEL-mod')
     const effects = parseDisplayedNumber('effects-accuraccy')
-    const total = dice + accuracy + modifier + effects - armorPenalty + advantageRoll - disadvantage
+    const total = dice + accuracy + modifier + effects - armorPenalty + advantageRoll - disadvantage + skillBonus
     const hit = dice === 20 || (dice !== 1 && total >= neededAccuracy)
     return [hit, total, neededAccuracy, {
-        dice, accuracy, modifier, effects, armorPenalty, advantageRoll, baseAccuracy, penalty,
+        dice, accuracy, modifier, effects, armorPenalty, advantageRoll, baseAccuracy, penalty, skillBonus,
         target: target.selectedOptions[0].textContent,
     }]
 }
@@ -1844,6 +1856,7 @@ function renderAttackDetails(attack, hit, critical, saved, finalAp){
     const criticalAp = attack.baseAp * (critical.ap_multiplier - 1) + critical.ap_bonus
 
     lines.push('Celność:', `K20: ${number(accuracy.dice)}`)
+    bonus('Bonus umiejętności do CEL', accuracy.skillBonus)
     bonus('CEL (z modyfikatorami)', accuracy.accuracy + accuracy.modifier)
     bonus('Efekty', accuracy.effects)
     bonus('Pancerz', -accuracy.armorPenalty)
@@ -1987,8 +2000,11 @@ async function showAttackResult(){
     const advantageInput = document.getElementById('advantage-dice')
     const diceInput = document.getElementById('dice-dmg')
     const accuracyInput = document.getElementById('dice-cel')
+    const skillBonusInput = document.getElementById('skill-accuracy-bonus')
+    const bonusSides = Number(skill?.accuracyBonusSides || 0)
     const apInput = document.getElementById('attack-ap')
     if(!diceInput.reportValidity() || !accuracyInput.reportValidity() || !apInput.reportValidity() || (used && !advantageInput.reportValidity())){ return }
+    if(bonusSides && !skillBonusInput.reportValidity()){ return }
     if(ammo && (!Number.isInteger(ammoAmount) || ammoAmount < 1 || ammoAmount > Number(ammo.dataset.amount))){
         showMessage('Sprawdź ilość dostępnej amunicji.', 'error')
         return
@@ -2002,7 +2018,8 @@ async function showAttackResult(){
     if(disadvantage === null){ return }
     const advantageRoll = used ? Math.sign(used) * Number(advantageInput.value) : 0
     const result = calculateAttackDamage(Number(diceInput.value), strength, bonuses - disadvantage, advantageRoll, ammo ? Number(ammo.dataset.dmgModifier) : 1, durability)
-    const hit = isHit(hand, advantageRoll, disadvantage)
+    const skillBonus = bonusSides ? skillBonusInput.valueAsNumber : Number(skill?.triggerAttack === 'true' ? skill.neededAcc : 0)
+    const hit = isHit(hand, advantageRoll, disadvantage, skillBonus)
     const attack = {
         dice: Number(diceInput.value), damageDice: attackValues.damageDice || 'Rzut obrażeń',
         strength, effectBonus, amuletBonus, weaponBonus,
@@ -2022,6 +2039,7 @@ async function showAttackResult(){
     }
     body.set('alternate_attack', modal.dataset.alternateAttack)
     body.set('accuracy_roll', accuracyInput.value)
+    if(bonusSides){ body.set('skill_accuracy_roll', skillBonusInput.value) }
     body.set('piercing_choice', document.getElementById('critical-piercing-choice').value)
     body.set('advantage_used', used)
     body.set('advantage_roll', used ? String(Math.abs(advantageRoll)) : '')
@@ -2120,6 +2138,12 @@ function setParryMode(parry){
     document.getElementById('attack-durability-row').classList.remove('d-none')
     document.getElementById('dice-input-subtitle').parentElement.parentElement.classList.toggle('d-none', parry)
     document.getElementById('dice-cel').parentElement.parentElement.classList.toggle('d-none', parry)
+    const bonusSides = Number(skillAttack?.accuracyBonusSides || 0)
+    const bonusInput = document.getElementById('skill-accuracy-bonus')
+    bonusInput.value = ''
+    bonusInput.max = bonusSides
+    document.getElementById('skill-accuracy-bonus-row').classList.toggle('d-none', !bonusSides)
+    document.getElementById('skill-accuracy-bonus-label').textContent = `K${bonusSides} (bonus do CEL):`
     document.getElementById('body-target').parentElement.parentElement.classList.toggle('d-none', parry)
     document.getElementById('attack-ap-row').classList.toggle('d-none', parry)
 }

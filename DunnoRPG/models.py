@@ -1,5 +1,8 @@
+import re
+
 from django.db import models, router, transaction
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from .city_discounts import validate_city_discounts
 from pygments.lexers import get_lexer_by_name
 from pygments.formatters.html import HtmlFormatter
@@ -222,6 +225,9 @@ class Skills(models.Model):
         return f"{self.character}: {self.skill} lvl.{self.level}"
 
 class Skills_Decs(models.Model):
+    ACCURACY_DIE = re.compile(r'K([1-9][0-9]*)', re.IGNORECASE | re.ASCII)
+    ACCURACY_HELP = 'Wpisz liczbę całkowitą lub kość, np. K6, jeśli włączono trigger_attack.'
+
     name = models.CharField(max_length=100)
     category = models.CharField(max_length = 50, null = True)
     type = models.CharField(max_length=50, null=True, blank=True)
@@ -231,7 +237,7 @@ class Skills_Decs(models.Model):
     effects_lvl1 = models.TextField(null=True, blank=True)
     trigger_attack_lvl1 = models.BooleanField(null=True, blank=True)
     use_ammo_lvl1 = models.BooleanField(null=True, blank=True)
-    needed_acc_lvl1 = models.IntegerField(null=True, blank=True)
+    needed_acc_lvl1 = models.CharField(max_length=12, null=True, blank=True, help_text=ACCURACY_HELP)
     dmg_type_lvl1 = models.CharField(max_length=50, null=True, blank=True)
     range_lvl2 = models.IntegerField(null=True, blank=True)
     dice_lvl2 = models.CharField(max_length=50, null=True, blank=True)
@@ -239,7 +245,7 @@ class Skills_Decs(models.Model):
     effects_lvl2 = models.TextField(null=True, blank=True)
     trigger_attack_lvl2 = models.BooleanField(null=True, blank=True)
     use_ammo_lvl2 = models.BooleanField(null=True, blank=True)
-    needed_acc_lvl2 = models.IntegerField(null=True, blank=True)
+    needed_acc_lvl2 = models.CharField(max_length=12, null=True, blank=True, help_text=ACCURACY_HELP)
     dmg_type_lvl2 = models.CharField(max_length=50, null=True, blank=True)
     range_lvl3 = models.IntegerField(null=True, blank=True)
     dice_lvl3 = models.CharField(max_length=50, null=True, blank=True)
@@ -247,7 +253,7 @@ class Skills_Decs(models.Model):
     effects_lvl3 = models.TextField(null=True, blank=True)
     trigger_attack_lvl3 = models.BooleanField(null=True, blank=True)
     use_ammo_lvl3 = models.BooleanField(null=True, blank=True)
-    needed_acc_lvl3 = models.IntegerField(null=True, blank=True)
+    needed_acc_lvl3 = models.CharField(max_length=12, null=True, blank=True, help_text=ACCURACY_HELP)
     dmg_type_lvl3 = models.CharField(max_length=50, null=True, blank=True)
     range_lvl4 = models.IntegerField(null=True, blank=True)
     dice_lvl4 = models.CharField(max_length=50, null=True, blank=True)
@@ -255,7 +261,7 @@ class Skills_Decs(models.Model):
     effects_lvl4 = models.TextField(null=True, blank=True)
     trigger_attack_lvl4 = models.BooleanField(null=True, blank=True)
     use_ammo_lvl4 = models.BooleanField(null=True, blank=True)
-    needed_acc_lvl4 = models.IntegerField(null=True, blank=True)
+    needed_acc_lvl4 = models.CharField(max_length=12, null=True, blank=True, help_text=ACCURACY_HELP)
     dmg_type_lvl4 = models.CharField(max_length=50, null=True, blank=True)
     desc = models.TextField()
     restrictions = models.CharField(max_length=255, default="Uniwersalne") #all for everyone
@@ -283,6 +289,24 @@ class Skills_Decs(models.Model):
     def is_offensive(self):
         return (self.type or '').strip().casefold() == 'ofensywne'
 
+    def clean(self):
+        super().clean()
+        errors = {}
+        for level in range(1, 5):
+            field = f'needed_acc_lvl{level}'
+            value = getattr(self, field)
+            if value is None or value == '':
+                continue
+            value = str(value).strip().upper()
+            if re.fullmatch(r'[+-]?[0-9]+', value):
+                continue
+            if getattr(self, f'trigger_attack_lvl{level}') and self.ACCURACY_DIE.fullmatch(value):
+                setattr(self, field, value)
+            else:
+                errors[field] = self.ACCURACY_HELP
+        if errors:
+            raise ValidationError(errors)
+
     def attack_parameters(self, level):
         fields = {
             'range': 'range', 'dice': 'dice', 'ap': 'ap', 'needed_acc': 'requiredCel',
@@ -298,11 +322,14 @@ class Skills_Decs(models.Model):
                 if isinstance(value, str):
                     value = value.strip() or None
             parameters[field] = value
+        needed_acc = parameters['needed_acc']
+        accuracy_die = self.ACCURACY_DIE.fullmatch(str(needed_acc)) if parameters['trigger_attack'] else None
+        parameters['accuracy_bonus_sides'] = int(accuracy_die[1]) if accuracy_die else 0
         return parameters
 
     @staticmethod
     def attack_mode(parameters):
-        if parameters['dice'] or parameters['ap'] is not None:
+        if parameters['trigger_attack'] or parameters['dice'] or parameters['ap'] is not None:
             return 'damage'
         if parameters['needed_acc'] is not None:
             return 'accuracy'

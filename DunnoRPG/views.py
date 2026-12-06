@@ -1537,6 +1537,15 @@ def confirm_attack(request, char_id):
         except (TypeError, ValueError):
             return JsonResponse({'error': 'Nieprawidłowa wartość zadanych obrażeń.'}, status=400)
 
+        bonus_sides = skill_parameters['accuracy_bonus_sides'] if skill else 0
+        if bonus_sides:
+            try:
+                bonus_roll = int(request.POST.get('skill_accuracy_roll', ''))
+            except ValueError:
+                bonus_roll = 0
+            if not 1 <= bonus_roll <= bonus_sides:
+                return JsonResponse({'error': f'Wpisz poprawny wynik K{bonus_sides} z bonusu do CEL.'}, status=400)
+
         try:
             used = int(request.POST.get('advantage_used', 0))
             accuracy_roll = int(request.POST.get('accuracy_roll', 10))
@@ -3345,7 +3354,7 @@ def char_use_skill(request, char_id, skill_id):
             accuracy = int(request.POST.get('accuracy', ''))
         except ValueError:
             return JsonResponse({'error': 'Wpisz całkowity wynik CEL.'}, status=400)
-        required = parameters['needed_acc']
+        required = int(parameters['needed_acc'])
         hit = accuracy >= required
         message += f' {"Trafiono" if hit else "Chybiono"} (CEL {accuracy}/{required}).'
 

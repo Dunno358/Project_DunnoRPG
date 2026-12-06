@@ -112,7 +112,7 @@ style="width: 98%; z-index: 6; margin-left: 0.22rem !important; margin-top: -8re
 
                 {% if level.needed_acc != None %}
                     <div class='txt-shadow col-6 c-gold fst-italic fw-bold rounded text-center p-1' style='font-size: 155%;'>
-                        <p style="--bs-bg-opacity: .7;" class='bg-dark rounded border border-warning'><span class='opacity-100'>Wym. CEL:<br>{{ level.needed_acc }}</span></p>
+                        <p style="--bs-bg-opacity: .7;" class='bg-dark rounded border border-warning'><span class='opacity-100'>{% if level.trigger_attack %}Bonus do CEL{% else %}Wym. CEL{% endif %}:<br>{{ level.needed_acc }}</span></p>
                     </div>
                 {% endif %}
 
