@@ -3,18 +3,12 @@
     data-two-handed="false" data-needed-accuracy="{{ fist.neededAccuraccy|unlocalize }}"
     data-dmg-dice="{{ fist.dmgDice }}" data-alt-attack="" data-category="{{ fist.category }}"
     data-damage-type="{{ fist.dmg_type }}" data-ap="{{ fist.AP|unlocalize }}" data-ammo-type="">{{ fist.name }}</span>
-<div class="row c-gold me-0 pe-0">
-    <div class="col-7 h6 text-start pt-2 ps-1 pb-0 pe-0">
-        <span class="text-white-50">Wytrzymałość:</span>
-        <span data-fist-health>{{ value.HP }}</span>/<span>{{ value.fullHP|default_if_none:'—' }}</span>
-    </div>
-    <div class="col h6 text-center p-2 pb-0 border-start border-warning">
-        <span id="{{ prefix }}-type">{{ fist.dmg_type|capfirst }}</span>
-    </div>
+<div class="row c-gold me-0 pe-0 text-center">
+    <div class="col h6 p-2 pb-0" id="{{ prefix }}-type">{{ fist.dmg_type|capfirst }}</div>
 </div>
 <div class="row me-0 pe-0 text-center">
     <div class="col h4 text-white-50 mb-1">
-        {{ fist.name }} <span id="{{ prefix }}-fist-health-percent" class="item-durability-percent" data-fist-health-percent>({{ fist_health_percent }}%)</span>
+        {{ fist.name }}
     </div>
 </div>
 <div class="row ps-0 ms-1 me-0 pe-0 border-top border-warning text-center">

@@ -433,10 +433,10 @@ style="width: 98%; z-index: 20; margin-left: 0.1rem !important; margin-top: -1re
         </div>
         <div class="col ">
             <select class="w-75 text-center border border-warning bg-gray c-gold rounded p-1 ms-4" id="body-target" onchange="updateAttackAccuracy()">
-                <option value='torso'>Torso (+0 CEL)</option>
-                <option value='head'>Głowa (+8 CEL)</option>
-                <option value='hands'>Ręce (+4 CEL)</option>
-                <option value='boots'>Nogi (+4 CEL)</option>
+                <option value='torso' data-label='Torso'>Torso</option>
+                <option value='head' data-label='Głowa'>Głowa</option>
+                <option value='hands' data-label='Ręce'>Ręce</option>
+                <option value='boots' data-label='Nogi'>Nogi</option>
             </select>
         </div>
     </div>
@@ -1015,13 +1015,6 @@ function syncCharacterHealth(hp){
     hpInput.value = hp
     hpInput.defaultValue = hp
     hpInput.dataset.lastSubmittedValue = String(hp)
-
-    const maxHp = Number(hpInput.dataset.maxHp)
-    const percent = maxHp > 0 ? 100 * Math.min(Math.max(hp, 0), maxHp) / maxHp : (hp > 0 ? 100 : 0)
-    const lower = Math.floor(percent)
-    const rounded = percent - lower === 0.5 ? lower + lower % 2 : Math.round(percent)
-    document.querySelectorAll('[data-fist-health]').forEach(label => label.textContent = Number(hp).toLocaleString('pl-PL'))
-    document.querySelectorAll('[data-fist-health-percent]').forEach(label => label.textContent = `(${rounded}%)`)
 }
 
 async function changeHealth(event){
@@ -1659,8 +1652,13 @@ function toggleAlternateAttack(){
     updateAttackValues()
 }
 
+function getAttackTargetPenalties(hand){
+    const unarmed = getAttackWeapon(hand)?.dataset.unarmed === 'true'
+    return unarmed ? {head: 2, torso: 0, hands: 1, boots: 1} : {head: 8, torso: 0, hands: 4, boots: 4}
+}
+
 function getRequiredAttackAccuracy(hand){
-    const penalties = {head: 8, torso: 0, hands: 4, boots: 4}
+    const penalties = getAttackTargetPenalties(hand)
     const baseAccuracy = getAttackValues(hand).neededAccuracy
     const penalty = penalties[document.getElementById('body-target').value]
     return {baseAccuracy, penalty, neededAccuracy: baseAccuracy + penalty}
@@ -1669,6 +1667,10 @@ function getRequiredAttackAccuracy(hand){
 function updateAttackAccuracy(){
     const hand = document.getElementById('dice-input').dataset.attackHand
     const {neededAccuracy} = getRequiredAttackAccuracy(hand)
+    const penalties = getAttackTargetPenalties(hand)
+    for(const option of document.getElementById('body-target').options){
+        option.textContent = `${option.dataset.label} (+${penalties[option.value]} CEL)`
+    }
     const bonusSides = Number(skillAttack?.accuracyBonusSides || 0)
     const roll = bonusSides ? ` · Rzut: K20 + K${bonusSides}` : ''
     document.getElementById('dice-input-accuracy').textContent = `Wym. celność: ${neededAccuracy}${roll}`
@@ -1885,9 +1887,8 @@ function renderAttackDetails(attack, hit, critical, saved, finalAp){
     bonus('Przewagi i utrudnienia poza bilansem', -attack.disadvantage)
     lines.push(`Suma = ${number(baseDamage)}`)
     if(attack.ammoModifier !== 1){ lines.push(`Amunicja: ${number(baseDamage)}*${number(attack.ammoModifier)}=${number(ammoDamage)}`) }
-    if(attack.unarmed || attack.durabilityBefore !== null){
-        const label = attack.unarmed ? 'Wytrzymałość (PŻ)' : 'Wytrzymałość'
-        lines.push(`${label}: ${number(attack.durability * 100)}%*${number(ammoDamage)}=${number(attack.result)}`)
+    if(attack.durabilityBefore !== null){
+        lines.push(`Wytrzymałość: ${number(attack.durability * 100)}%*${number(ammoDamage)}=${number(attack.result)}`)
     }
 
     lines.push('', 'AP:')
@@ -2024,8 +2025,7 @@ async function showAttackResult(){
     }
     const unarmed = weapon?.dataset.unarmed === 'true'
     const durabilityElement = weapon?.dataset.itemId && document.getElementById(`${prefix}-dur-perc`)
-    const durabilityPercent = unarmed ? document.getElementById(`${prefix}-fist-health-percent`) : durabilityElement
-    const durability = durabilityPercent ? Number(durabilityPercent.textContent.replace(/[()%]/g, '').trim()) / 100 : 1
+    const durability = durabilityElement ? Number(durabilityElement.textContent.replace(/[()%]/g, '').trim()) / 100 : 1
     const attackValues = getAttackValues(hand)
     const {strength, effectBonus, amuletBonus, weaponBonus, bonuses} = getWeaponRollBonuses(hand, 'attack')
     const body = new FormData()
@@ -2038,7 +2038,7 @@ async function showAttackResult(){
     const attack = {
         dice: Number(diceInput.value), damageDice: attackValues.damageDice || 'Rzut obrażeń',
         strength, effectBonus, amuletBonus, weaponBonus,
-        used, advantageRoll, disadvantage, unarmed, durability, result,
+        used, advantageRoll, disadvantage, durability, result,
         ammoName: ammo ? ammo.textContent.replace(/ x\d+$/, '').trim() : 'Brak',
         ammoModifier: ammo ? Number(ammo.dataset.dmgModifier) : 1,
         ammoAp: ammo ? Number(ammo.dataset.ap) : 0,

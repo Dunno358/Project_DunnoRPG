@@ -1356,10 +1356,6 @@ class CharacterDetails(DetailView):
                 equipped_item.needs_reload = weapon_requires_reload(description) and not equipped_item.reloaded
         context['fist'] = FIST
         context['fist_attack_cost'] = attack_action_cost(FIST)
-        context['fist_health_percent'] = (
-            round(100 * min(max(chosen.HP, 0), chosen.fullHP) / chosen.fullHP)
-            if chosen.fullHP and chosen.fullHP > 0 else (100 if chosen.HP > 0 else 0)
-        )
         context['sideItem'] = models.CharItems.objects.filter(character=serializer.data['name'], hand='Side').first()
         context['chosen_character'] = [serializer.data] 
         context['mods'] = mods
