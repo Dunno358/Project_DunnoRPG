@@ -143,7 +143,7 @@
                 <form id="hp-form" class='' method="post" action="change-health" onsubmit="changeHealth(event)">
                     {% csrf_token %}
                     <span class="text-white-50" onclick="showInfoCard('Życie', 'Punkty Życia zostają zwiększone o 1 za każde 5 lvl')">Życie:</span>
-                    <input type='number' id='hp-val' class='c-gold text-center bg-gray bg-gradient border-0 h6' style='width: 6vw' value='{{ value.HP|unlocalize }}' name="hp">/{{ value.fullHP }}
+                    <input type='number' id='hp-val' class='c-gold text-center bg-gray bg-gradient border-0 h6' style='width: 6vw' value='{{ value.HP|unlocalize }}' data-max-hp='{{ value.fullHP|default_if_none:""|unlocalize }}' name="hp">/{{ value.fullHP }}
                 </form>
             </div>
         </div>
@@ -291,7 +291,6 @@
         </div>
 
 
-        <span id="l-name" class="d-none" data-item-id="{{ leftItem.id }}" data-two-handed="{{ leftWeapon.dualHanded|yesno:'true,false' }}" data-needed-accuracy="{{ leftWeapon.neededAccuraccy|unlocalize }}" data-dmg-dice="{{ leftWeapon.dmgDice }}" data-alt-attack="{{ leftWeapon.altAttack }}" data-category="{{ leftWeapon.category }}" data-damage-type="{{ leftWeapon.dmg_type }}" data-ap="{{ leftWeapon.AP|unlocalize }}" data-ammo-type="{{ leftWeapon.ammo_type|default_if_none:''|lower }}">{{ leftItem.name }}</span>
         {% if value.name|handNotAllowed:'left' %}
             <div name='head' class='row mt-2 border border-warning rounded bg-gray m-0 p-0'>
                 <div class="row c-gold me-0 pe-0">
@@ -311,6 +310,7 @@
                 <hr class="mb-0 mt-1">
             </div>
         {% elif leftItem %}
+            <span id="l-name" class="d-none" data-item-id="{{ leftItem.id }}" data-two-handed="{{ leftWeapon.dualHanded|yesno:'true,false' }}" data-needed-accuracy="{{ leftWeapon.neededAccuraccy|unlocalize }}" data-dmg-dice="{{ leftWeapon.dmgDice }}" data-alt-attack="{{ leftWeapon.altAttack }}" data-category="{{ leftWeapon.category }}" data-damage-type="{{ leftWeapon.dmg_type }}" data-ap="{{ leftWeapon.AP|unlocalize }}" data-ammo-type="{{ leftWeapon.ammo_type|default_if_none:''|lower }}">{{ leftItem.name }}</span>
 
             <form data-equipment-action id="leftItem-to-side" method="post" action="{% url 'move_hand_item_to_side' value.id leftItem.id %}" class="d-none">
                 {% csrf_token %}
@@ -406,27 +406,18 @@
             </form>
         {% else %}
             <div name='head' class='row mt-2 border border-warning rounded bg-gray m-0 p-0'>
-                <div class="row c-gold me-0 pe-0">
-                    <div class="col h6 text-start p-2 pb-0 ms-1">
-                        Lewa ręka - Pusto
+                {% if rightWeapon.dualHanded %}
+                    <div class="row c-gold me-0 pe-0">
+                        <div class="col h6 text-start p-2 pb-0 ms-1">Lewa ręka - Zajęta</div>
                     </div>
-                </div>
+                {% else %}
+                    {% include "dunnorpg/fist.html" with hand='left' prefix='l' %}
+                {% endif %}
 
-                <div class="row me-0 pe-0">
-                    <div class="col text-center">
-                        <a href='' class="c-gold h4">
-                            Brak broni
-                        </a>
+                <div class="row g-0 m-0 border-top border-warning">
+                    <div class="col p-1">
+                        <button type="button" class="btn btn-info text-white w-100" onclick='show_or_hideById("leftItem-add")'>Załóż Broń</button>
                     </div>
-                </div>
-
-                <hr class="mb-0 mt-1">
-
-                <div class="row ps-0 ms-1 me-0 pe-0">
-
-                    <div class="col border-end border-warning mb-0 d-flex align-items-center justify-content-center">
-                        <a class="text-light h5 btn btn-info m-2 w-75" onclick='show_or_hideById("leftItem-add")'>Załóż</a>
-                    </div>                
                 </div>
 
                 <div id='leftItem-add' class='d-none row text-end m-0 p-0 mt-2 mb-2'>
@@ -457,7 +448,6 @@
             <div class="col-4 p-0 m-0"><hr class="bg-danger mt-4"></div>
         </div>
 
-        <span id="r-name" class="d-none" data-item-id="{{ rightItem.id }}" data-two-handed="{{ rightWeapon.dualHanded|yesno:'true,false' }}" data-needed-accuracy="{{ rightWeapon.neededAccuraccy|unlocalize }}" data-dmg-dice="{{ rightWeapon.dmgDice }}" data-alt-attack="{{ rightWeapon.altAttack }}" data-category="{{ rightWeapon.category }}" data-damage-type="{{ rightWeapon.dmg_type }}" data-ap="{{ rightWeapon.AP|unlocalize }}" data-ammo-type="{{ rightWeapon.ammo_type|default_if_none:''|lower }}">{{ rightItem.name }}</span>
         {% if value.name|handNotAllowed:'right' %}
             <div name='head' class='row mt-2 border border-warning rounded bg-gray m-0 p-0'>
                 <div class="row c-gold me-0 pe-0">
@@ -477,6 +467,7 @@
                 <hr class="mb-0 mt-1">
             </div>
         {% elif rightItem %}
+            <span id="r-name" class="d-none" data-item-id="{{ rightItem.id }}" data-two-handed="{{ rightWeapon.dualHanded|yesno:'true,false' }}" data-needed-accuracy="{{ rightWeapon.neededAccuraccy|unlocalize }}" data-dmg-dice="{{ rightWeapon.dmgDice }}" data-alt-attack="{{ rightWeapon.altAttack }}" data-category="{{ rightWeapon.category }}" data-damage-type="{{ rightWeapon.dmg_type }}" data-ap="{{ rightWeapon.AP|unlocalize }}" data-ammo-type="{{ rightWeapon.ammo_type|default_if_none:''|lower }}">{{ rightItem.name }}</span>
 
             <form data-equipment-action id="rightItem-to-side" method="post" action="{% url 'move_hand_item_to_side' value.id rightItem.id %}" class="d-none">
                 {% csrf_token %}
@@ -570,27 +561,18 @@
             </form>
         {% else %}
             <div name='head' class='row mt-2 border border-warning rounded bg-gray m-0 p-0'>
-                <div class="row c-gold me-0 pe-0">
-                    <div class="col h6 text-start p-2 pb-0 ms-1">
-                        Prawa ręka - Pusto
+                {% if leftWeapon.dualHanded %}
+                    <div class="row c-gold me-0 pe-0">
+                        <div class="col h6 text-start p-2 pb-0 ms-1">Prawa ręka - Zajęta</div>
                     </div>
-                </div>
+                {% else %}
+                    {% include "dunnorpg/fist.html" with hand='right' prefix='r' %}
+                {% endif %}
 
-                <div class="row me-0 pe-0">
-                    <div class="col text-center">
-                        <a href='' class="c-gold h4">
-                            Brak broni
-                        </a>
+                <div class="row g-0 m-0 border-top border-warning">
+                    <div class="col p-1">
+                        <button type="button" class="btn btn-info text-white w-100" onclick='show_or_hideById("rightItem-add")'>Załóż Broń</button>
                     </div>
-                </div>
-
-                <hr class="mb-0 mt-1">
-
-                <div class="row ps-0 ms-1 me-0 pe-0">
-
-                    <div class="col border-end border-warning mb-0 d-flex align-items-center justify-content-center">
-                        <a class="text-light h5 btn btn-info m-2 w-75" onclick='show_or_hideById("rightItem-add")'>Załóż</a>
-                    </div>                
                 </div>
 
                 <div id='rightItem-add' class='d-none row text-end m-0 p-0 mt-2 mb-2'>

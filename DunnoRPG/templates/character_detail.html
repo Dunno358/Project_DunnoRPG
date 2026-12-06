@@ -1009,6 +1009,21 @@ function showMessages(messages){
     })
 }
 
+function syncCharacterHealth(hp){
+    const hpInput = document.getElementById('hp-val')
+    if(!hpInput || hp === undefined){ return }
+    hpInput.value = hp
+    hpInput.defaultValue = hp
+    hpInput.dataset.lastSubmittedValue = String(hp)
+
+    const maxHp = Number(hpInput.dataset.maxHp)
+    const percent = maxHp > 0 ? 100 * Math.min(Math.max(hp, 0), maxHp) / maxHp : (hp > 0 ? 100 : 0)
+    const lower = Math.floor(percent)
+    const rounded = percent - lower === 0.5 ? lower + lower % 2 : Math.round(percent)
+    document.querySelectorAll('[data-fist-health]').forEach(label => label.textContent = Number(hp).toLocaleString('pl-PL'))
+    document.querySelectorAll('[data-fist-health-percent]').forEach(label => label.textContent = `(${rounded}%)`)
+}
+
 async function changeHealth(event){
     event.preventDefault()
 
@@ -1033,9 +1048,7 @@ async function changeHealth(event){
             throw new Error(data.error || 'Nie udało się zmienić Życia.')
         }
 
-        hpInput.value = data.hp
-        hpInput.setAttribute('value', data.hp)
-        hpInput.dataset.lastSubmittedValue = String(data.hp)
+        syncCharacterHealth(data.hp)
         if(data.messages){
             showMessages(data.messages)
         }
@@ -1290,12 +1303,7 @@ async function changeFoodWater(event, statType){
             refreshEffectsBlock(data.effects_html)
         }
         input.dataset.lastSubmittedValue = String(data.value)
-        if(data.hp !== undefined){
-            const hpInput = document.getElementById('hp-val')
-            hpInput.value = data.hp
-            hpInput.setAttribute('value', data.hp)
-            hpInput.dataset.lastSubmittedValue = String(data.hp)
-        }
+        syncCharacterHealth(data.hp)
         if(data.messages){
             showMessages(data.messages)
         }
@@ -1416,12 +1424,14 @@ function wearItem(place, block_id){
 }
 
 function updateDamageFields(hp, barrier){
-    for(const [id, value] of [['hp-val', hp], ['barrier-val', barrier], ['get-dmg-barrier', barrier]]){
+    syncCharacterHealth(hp)
+    if(barrier === undefined){ return }
+    for(const id of ['barrier-val', 'get-dmg-barrier']){
         const input = document.getElementById(id)
-        if(!input || value === undefined){ continue }
-        input.value = value
-        input.defaultValue = value
-        input.dataset.lastSubmittedValue = String(value)
+        if(!input){ continue }
+        input.value = barrier
+        input.defaultValue = barrier
+        input.dataset.lastSubmittedValue = String(barrier)
     }
 }
 
@@ -1627,7 +1637,7 @@ function updateAttackValues(){
     const attack = getAttackValues(modal.dataset.attackHand)
     const weapon = getAttackWeapon(modal.dataset.attackHand)
     const alternate = modal.dataset.alternateAttack === 'true'
-    const usesAmmo = skillAttack ? skillAttack.useAmmo === 'true' : alternate || ['weapon_range', 'weapon_gun'].includes(weapon?.dataset.category)
+    const usesAmmo = weapon?.dataset.unarmed !== 'true' && (skillAttack ? skillAttack.useAmmo === 'true' : alternate || ['weapon_range', 'weapon_gun'].includes(weapon?.dataset.category))
     document.getElementById('ammo-row').classList.toggle('d-none', !usesAmmo)
     if(usesAmmo){ updateAttackAmmoOptions(weapon?.dataset.ammoType.trim() || '') }
     document.getElementById('dice-dmg-label').textContent = `${attack.damageDice || 'Obrażenia'}:`
@@ -1815,7 +1825,7 @@ function getWeaponRollBonuses(hand, action){
     const strength = hand && (action === 'parry' || Number(getAttackValues(hand).range) <= 3) ? baseStrength + strengthModifier : 0
     const effectBonus = parseDisplayedNumber(`effects-${action}`)
     const amuletBonus = parseDisplayedNumber('amulet-attack-mod')
-    const weaponBonus = hand ? Number(document.getElementById(`${prefix}_bonus`).textContent.replace(/[()]/g, '').trim()) || 0 : 0
+    const weaponBonus = hand ? Number(document.getElementById(`${prefix}_bonus`)?.textContent.replace(/[()]/g, '').trim()) || 0 : 0
     return {baseStrength, strengthModifier, strength, effectBonus, amuletBonus, weaponBonus,
         bonuses: effectBonus + amuletBonus + weaponBonus}
 }
@@ -1875,7 +1885,10 @@ function renderAttackDetails(attack, hit, critical, saved, finalAp){
     bonus('Przewagi i utrudnienia poza bilansem', -attack.disadvantage)
     lines.push(`Suma = ${number(baseDamage)}`)
     if(attack.ammoModifier !== 1){ lines.push(`Amunicja: ${number(baseDamage)}*${number(attack.ammoModifier)}=${number(ammoDamage)}`) }
-    lines.push(`Wytrzymałość: ${number(attack.durability * 100)}%*${number(ammoDamage)}=${number(attack.result)}`)
+    if(attack.unarmed || attack.durabilityBefore !== null){
+        const label = attack.unarmed ? 'Wytrzymałość (PŻ)' : 'Wytrzymałość'
+        lines.push(`${label}: ${number(attack.durability * 100)}%*${number(ammoDamage)}=${number(attack.result)}`)
+    }
 
     lines.push('', 'AP:')
     if(attack.baseAp !== 0){ lines.push(`Podstawa: ${number(attack.baseAp)}%`) }
@@ -1946,7 +1959,7 @@ function canUseHandItem(hand){
     return !affected || (!hands.includes(hand) && weapon?.dataset.twoHanded !== 'true')
 }
 
-async function handleWeaponAction(hand, item_id){
+async function handleWeaponAction(hand, item_id=''){
     const button = document.getElementById(`${hand}-attack-btn`)
     if(button.disabled){ return }
     if(!canUseHandItem(hand)){
@@ -2009,8 +2022,10 @@ async function showAttackResult(){
         showMessage('Sprawdź ilość dostępnej amunicji.', 'error')
         return
     }
-    const durabilityElement = weapon && document.getElementById(`${prefix}-dur-perc`)
-    const durability = durabilityElement ? Number(durabilityElement.textContent.replace(/[()%]/g, '').trim()) / 100 : 1
+    const unarmed = weapon?.dataset.unarmed === 'true'
+    const durabilityElement = weapon?.dataset.itemId && document.getElementById(`${prefix}-dur-perc`)
+    const durabilityPercent = unarmed ? document.getElementById(`${prefix}-fist-health-percent`) : durabilityElement
+    const durability = durabilityPercent ? Number(durabilityPercent.textContent.replace(/[()%]/g, '').trim()) / 100 : 1
     const attackValues = getAttackValues(hand)
     const {strength, effectBonus, amuletBonus, weaponBonus, bonuses} = getWeaponRollBonuses(hand, 'attack')
     const body = new FormData()
@@ -2023,16 +2038,20 @@ async function showAttackResult(){
     const attack = {
         dice: Number(diceInput.value), damageDice: attackValues.damageDice || 'Rzut obrażeń',
         strength, effectBonus, amuletBonus, weaponBonus,
-        used, advantageRoll, disadvantage, durability, result,
+        used, advantageRoll, disadvantage, unarmed, durability, result,
         ammoName: ammo ? ammo.textContent.replace(/ x\d+$/, '').trim() : 'Brak',
         ammoModifier: ammo ? Number(ammo.dataset.dmgModifier) : 1,
         ammoAp: ammo ? Number(ammo.dataset.ap) : 0,
         ammoAmount: ammo ? ammoAmount : 0, baseAp: apInput.valueAsNumber,
-        damagesWeapon: Boolean(weapon && document.getElementById('is-destructible').checked),
+        damagesWeapon: Boolean(weapon?.dataset.itemId && document.getElementById('is-destructible').checked),
         durabilityBefore: durabilityElement ? Number(durabilityElement.closest('form').querySelector('[name=dur]').value) : null,
         effects: skill?.effects,
     }
-    if(weapon){ body.set('weapon_id', itemId) }
+    if(unarmed){
+        body.set('unarmed_hand', hand)
+    }else if(weapon){
+        body.set('weapon_id', itemId)
+    }
     if(skill){
         body.set('skill_id', skill.skillId)
         body.set('skill_level', skill.skillLevel)
@@ -2068,11 +2087,7 @@ async function showAttackResult(){
             throw new Error(data.error || 'Nie udało się zatwierdzić ataku.')
         }
         modal.dataset.advantageBalance = data.advantageBalance
-        const hpInput = document.getElementById('hp-val')
-        if(hpInput){
-            hpInput.value = data.hp
-            hpInput.setAttribute('value', data.hp)
-        }
+        syncCharacterHealth(data.hp)
         const balanceInput = document.getElementById('advantageBalance-val')
         if(balanceInput){
             balanceInput.value = data.advantageBalance
@@ -2427,12 +2442,12 @@ async function useSkill(button){
         for(const [hand, label] of [['left', 'lewa ręka'], ['right', 'prawa ręka']]){
             const weapon = getAttackWeapon(hand)
             const category = weapon?.dataset.category.trim().toLowerCase()
-            if(!weapon?.dataset.itemId || (category !== 'weapon' && !category?.startsWith('weapon_')) || !canUseHandItem(hand)){
+            if((!weapon?.dataset.itemId && weapon?.dataset.unarmed !== 'true') || (category !== 'weapon' && !category?.startsWith('weapon_')) || !canUseHandItem(hand)){
                 continue
             }
             const option = new Option(`${weapon.textContent.trim()} (${label})`, hand)
             option.dataset.itemId = weapon.dataset.itemId
-            if(!options.some(previous => previous.dataset.itemId === option.dataset.itemId)){ options.push(option) }
+            if(!option.dataset.itemId || !options.some(previous => previous.dataset.itemId === option.dataset.itemId)){ options.push(option) }
         }
         if(!options.length){
             showMessage('Nie masz w rękach broni, której możesz użyć.', 'error')
@@ -2472,7 +2487,7 @@ function gatherAttackInfo(hand, item_id, skill=null){
         skill.intEmpowerment,
     ].filter(Boolean).join(' · ') : ''
     info.hidden = !info.textContent
-    document.getElementById('attack-durability-row').classList.toggle('d-none', !weapon)
+    document.getElementById('attack-durability-row').classList.toggle('d-none', !weapon?.dataset.itemId)
     document.getElementById('alternate-attack-row').classList.toggle('d-none', !parseAlternateAttack(weapon?.dataset.altAttack))
     updateAttackValues()
     document.getElementById('dice-cel').value = ''

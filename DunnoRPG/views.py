@@ -420,6 +420,10 @@ EQUIPPED_ONLY_CAPACITY_ITEM_TYPES = {"amulet", "helmet", "torso", "gloves", "boo
 BELT_ITEM_PLACES = ("Side", "Side2")
 HAND_ITEM_PLACES = {"left", "right", "side", "side2"}
 MAX_BAG_ITEMS_IN_EQ = 2
+FIST = models.Items(
+    name='Pięść', type='unarmed', category='weapon_melee', dmg_type='obuchowe',
+    dualHanded=False, dmgDice='K4', AP=0, range=1, neededAccuraccy=4,
+)
 
 
 def is_weapon_item(item):
@@ -1350,6 +1354,12 @@ class CharacterDetails(DetailView):
             if equipped_item and description:
                 equipped_item.attack_cost = attack_action_cost(description)
                 equipped_item.needs_reload = weapon_requires_reload(description) and not equipped_item.reloaded
+        context['fist'] = FIST
+        context['fist_attack_cost'] = attack_action_cost(FIST)
+        context['fist_health_percent'] = (
+            round(100 * min(max(chosen.HP, 0), chosen.fullHP) / chosen.fullHP)
+            if chosen.fullHP and chosen.fullHP > 0 else (100 if chosen.HP > 0 else 0)
+        )
         context['sideItem'] = models.CharItems.objects.filter(character=serializer.data['name'], hand='Side').first()
         context['chosen_character'] = [serializer.data] 
         context['mods'] = mods
@@ -1511,21 +1521,34 @@ def confirm_attack(request, char_id):
 
         weapon = description = None
         requires_reload = False
+        unarmed_hand = request.POST.get('unarmed_hand')
         if not skill or skill_parameters['trigger_attack']:
-            try:
-                weapon_id = int(request.POST.get('weapon_id', ''))
-            except (TypeError, ValueError):
-                return JsonResponse({'error': 'Wybierz broń trzymaną w ręce.' if skill else 'Nieprawidłowa broń.'}, status=400)
-            weapon = get_object_or_404(models.CharItems.objects.select_for_update(), id=weapon_id, character=char.name, hand__in=('Left', 'Right'))
-            description = get_object_or_404(models.Items, name=weapon.name)
-            if skill and not is_weapon_item(description):
-                return JsonResponse({'error': 'Wybierz broń trzymaną w ręce.'}, status=400)
-            if not can_use_held_item(char, weapon, description):
-                return JsonResponse({'error': 'Nie możesz użyć tego wyposażenia z powodu urazu ręki.'}, status=409)
-            requires_reload = weapon_requires_reload(description)
-            if requires_reload and not weapon.reloaded:
-                return JsonResponse({'error': 'Najpierw przeładuj broń.', 'reloaded': False, 'needs_reload': True,
-                                     'actionLeft': char.actionLeft}, status=409)
+            held_items = models.CharItems.objects.select_for_update().filter(character=char.name, hand__in=('Left', 'Right'))
+            if unarmed_hand:
+                if unarmed_hand not in ('left', 'right') or request.POST.get('weapon_id'):
+                    return JsonResponse({'error': 'Wybierz jedną rękę do ataku pięścią.'}, status=400)
+                hand = unarmed_hand.capitalize()
+                two_handed_items = models.Items.objects.filter(dualHanded=True).values('name')
+                if held_items.filter(Q(hand=hand) | Q(name__in=two_handed_items)).exists():
+                    return JsonResponse({'error': 'Ta ręka jest zajęta. Otwórz ponownie formularz ataku.'}, status=409)
+                if hand in injured_hands(char):
+                    return JsonResponse({'error': 'Nie możesz zaatakować pięścią z powodu urazu ręki.'}, status=409)
+                description = FIST
+            else:
+                try:
+                    weapon_id = int(request.POST.get('weapon_id', ''))
+                except (TypeError, ValueError):
+                    return JsonResponse({'error': 'Wybierz broń trzymaną w ręce.' if skill else 'Nieprawidłowa broń.'}, status=400)
+                weapon = get_object_or_404(held_items, id=weapon_id)
+                description = get_object_or_404(models.Items, name=weapon.name)
+                if skill and not is_weapon_item(description):
+                    return JsonResponse({'error': 'Wybierz broń trzymaną w ręce.'}, status=400)
+                if not can_use_held_item(char, weapon, description):
+                    return JsonResponse({'error': 'Nie możesz użyć tego wyposażenia z powodu urazu ręki.'}, status=409)
+                requires_reload = weapon_requires_reload(description)
+                if requires_reload and not weapon.reloaded:
+                    return JsonResponse({'error': 'Najpierw przeładuj broń.', 'reloaded': False, 'needs_reload': True,
+                                         'actionLeft': char.actionLeft}, status=409)
         cost = (details.use_cost if skill else attack_action_cost(description)) if char.inFight else 0
         if char.actionLeft < cost:
             return JsonResponse({'error': f'Za mało akcji. Atak wymaga {cost:g} akcji. Pozostało {char.actionLeft:g} akcji.',
@@ -1566,7 +1589,7 @@ def confirm_attack(request, char_id):
                 else:
                     alternate = request.POST.get('alternate_attack') == 'true' and (description.altAttack or '').strip().lower() not in ('', 'none', '-')
                     can_use_ammo = description.category in ('weapon_range', 'weapon_gun') or alternate
-                if not can_use_ammo:
+                if description is FIST or not can_use_ammo:
                     raise ValueError('Ta broń nie korzysta z amunicji.')
                 amount = int(request.POST.get('ammo_amount', 0))
                 ammo = get_object_or_404(models.Eq.objects.select_for_update(), id=ammo_id, character=char.name)
@@ -1586,7 +1609,7 @@ def confirm_attack(request, char_id):
         char.actionLeft -= cost
         damage_type = (skill_parameters['dmg_type'] or '').strip() if skill else ''
         if not damage_type:
-            if weapon:
+            if description:
                 damage_type = description.dmg_type
             elif (details.category or '').strip().casefold() == 'magical':
                 damage_type = 'magiczne'
