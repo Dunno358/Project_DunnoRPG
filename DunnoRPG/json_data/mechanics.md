@@ -410,7 +410,7 @@ Przy **20% lub mniej** Nasycenia postać odczuwa **Głód**, a przy **20% lub mn
 
 Jeśli wskaźnik miałby spaść poniżej zera, zostaje na zerze, a brakujące punkty odejmujesz od PŻ. **Przykład.** Masz 2% Napojenia i tracisz 5 punktów. Napojenie spada do zera, a postać traci 3 PŻ.
 
-Jeśli przez głód lub pragnienie postać spadnie do **0 PŻ**, traci przytomność. Moment wybudzenia ustalacie przy stole. Po wybudzeniu postać ma **K4 PŻ**.
+Jeśli poza walką przez głód lub pragnienie postać spadnie do **0 PŻ**, traci przytomność. Moment wybudzenia ustalacie przy stole. Po wybudzeniu postać ma **K4 PŻ**. Jeśli postać gracza spadnie do 0 PŻ w trakcie walki, zastosuj zasady [Wykrwawiania](../wykrwawianie/).
 
 ### Jedzenie, picie i awans
 
@@ -723,6 +723,60 @@ Przy tworzeniu postaci aplikacja dodaje do bazowych PŻ rasy modyfikator klasy. 
 Za każdym razem, gdy osiągasz poziom będący wielokrotnością 5 (poziom **5, 10, 15** itd.), aplikacja zwiększa maksymalne i bieżące PŻ o **1**. Jeśli awansujesz o kilka poziomów naraz, dostajesz po 1 PŻ za każdy osiągnięty próg.
 
 **Przykład.** Goblin w klasie Juggernaut zaczyna z 14 PŻ. Po osiągnięciu poziomu 5 jego maksymalne PŻ rosną do 15.
+
+## Wykrwawianie
+
+Gdy **postać gracza spadnie w trakcie walki do 0 PŻ**, nie ginie automatycznie. Pada nieprzytomna na ziemię i zaczyna się **wykrwawiać**.
+
+Jej miejsce w kolejności tur **nie zmienia się**. Gdy przychodzi jej tura, gracz rzuca **K20**, aby sprawdzić, czy stan postaci się pogarsza, czy poprawia.
+
+### Rzuty na wykrwawianie
+
+Zliczaj osobno **udane i nieudane próby**:
+
+| Wynik K20 | Co się dzieje? |
+| --- | --- |
+| 1 | Stan gwałtownie się pogarsza. Zapisz **2 nieudane próby**. |
+| 2–10 | Postać krwawi coraz mocniej. Zapisz **1 nieudaną próbę**. |
+| 11–19 | Postać powoli się stabilizuje. Zapisz **1 udaną próbę**. |
+| 20 | Postać **odzyskuje przytomność**. Rzuć **K4** - tyle PŻ odzyskuje. |
+
+**3 nieudane próby oznaczają [śmierć postaci](../smierc-postaci/).** Przy **3 udanych próbach postać jest ustabilizowana**: pozostaje nieprzytomna do końca walki, ale nie umiera z wykrwawienia. Wyjątkiem jest wybudzenie się po wyrzuceniu 20, opisane poniżej.
+
+### Pomoc sojusznika
+
+Inny **przytomny gracz**, którego postać **stoi obok wykrwawiającego się**, może poświęcić **1 akcję na stabilizację**. Taka pomoc daje **1 automatycznie udaną próbę**, tak jak wynik powyżej 10 na K20. Nie trzeba wykonywać rzutu.
+
+Jedna taka pomoc nie musi wystarczyć do pełnej stabilizacji - postać potrzebuje łącznie **3 udanych prób**.
+
+### Rzuty po ustabilizowaniu
+
+Gracz ustabilizowanej postaci **może, ale nie musi**, dalej rzucać K20 w jej turze. W tych rzutach znaczenie mają już tylko dwa wyniki:
+
+- **20:** postać budzi się i odzyskuje **K4 PŻ**.
+- **1:** postać ponownie zaczyna się wykrwawiać. Rozpocznij cały proces **od początku**, z wyzerowanymi udanymi i nieudanymi próbami.
+
+Pozostałe wyniki nie zmieniają stanu ustabilizowanej postaci. Dalsze rzuty dają więc szansę na wybudzenie, ale niosą też ryzyko ponownego wykrwawiania.
+
+## Śmierć postaci
+
+**Śmierć postaci jest definitywna.** W tej wersji gry przy śmierci nie ma **Athel Khene** ani powrotu poległej postaci.
+
+Jeśli Twoja postać umrze, **stwórz nową albo wybierz inną, którą masz już przygotowaną**. Nowa postać zaczyna na **poziomie 0**.
+
+### Co dzieje się z postępem i dobytkiem?
+
+Postęp poległej postaci **nie przechodzi na nową postać**. Dotyczy to doświadczenia, przedmiotów, zwierząt i pozostałego dorobku. **EXP postaci, jej zwierząt, form i innych powiązanych kart przepada definitywnie.**
+
+Reszta drużyny może zabrać przedmioty poległego towarzysza. **Nie ma jednak obowiązku oddawać ich nowej postaci tego samego gracza.** Odzyskanie części dobytku w ten sposób zależy od tego, co wydarzy się w rozgrywce i co postanowią pozostali gracze.
+
+### Śmierć całej drużyny
+
+Zasada definitywnej śmierci obowiązuje także wtedy, gdy **cała drużyna zginie naraz**. Ustalcie wtedy przy stole, jak i od którego momentu kontynuować grę nowymi postaciami - czy od tego samego, czy od innego momentu rozgrywki.
+
+### Zapasowa postać
+
+Warto rozważnie podejmować decyzje, aby pochopnie nie stracić swojej postaci. Dobrze też mieć **przygotowaną postać zapasową albo przynajmniej pomysł na nią**. Dzięki temu po śmierci głównej postaci szybciej wrócisz do rozgrywki.
 
 ## Udźwig
 
