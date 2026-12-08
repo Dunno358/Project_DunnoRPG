@@ -1245,12 +1245,16 @@ class CharacterDetails(DetailView):
         sync_item_granted_skills(chosen)
         serializer = CharacterSerializer(chosen)
         
-        skills = models.Skills.objects.all().filter(owner=chosen.owner,character=serializer.data['name']).values()
-        skillsMagical = []
-        skillsMelee = []
-        skillsRange = []
-        skillsAgility = []
-        skillsOther = []
+        skills = models.Skills.objects.filter(owner=chosen.owner, character=chosen.name).order_by('pk').values()
+        skill_categories = {
+            'magical': 'Magia',
+            'melee': 'Zwarcie',
+            'range': 'Dystansowe',
+            'agility': 'Zwinność',
+            'other': 'Inne',
+        }
+        skills_by_category = {category: [] for category in skill_categories}
+        skill_types = set()
         drunkenness_limit = get_drunkenness_limit(chosen)
 
         eq_items = models.Eq.objects.all().filter(character=chosen.name)
@@ -1291,15 +1295,9 @@ class CharacterDetails(DetailView):
                 skill['int_empowerment'] = magical_skill_empowerment(
                     chosen, level, getattr(skill_description, f'reqs{level}', None),
                 )
-                skillsMagical.append(skill)
-            elif category == 'melee':
-                skillsMelee.append(skill)
-            elif category == 'range':
-                skillsRange.append(skill)
-            elif category == 'agility':
-                skillsAgility.append(skill)
-            else: 
-                skillsOther.append(skill)
+            skill['group_type'] = (skill_description.type or '').strip() or 'Bez typu'
+            skill_types.add(skill['group_type'])
+            skills_by_category[category if category in skill_categories else 'other'].append(skill)
 
         try:
             alcohol_level = int(chosen.alcohol)
@@ -1361,11 +1359,12 @@ class CharacterDetails(DetailView):
         context['mods'] = mods
         context['ammo'] = ammo
         context['skills'] = skills
-        context['skillsMagical'] = skillsMagical
-        context['skillsMelee'] = skillsMelee
-        context['skillsRange'] = skillsRange
-        context['skillsAgility'] = skillsAgility
-        context['skillsOther'] = skillsOther
+        context['skill_category_groups'] = [
+            (category, label, skills_by_category[category])
+            for category, label in skill_categories.items()
+            if skills_by_category[category]
+        ]
+        context['skill_types'] = sorted(skill_types, key=str.casefold)
         context['race_desc'] = race['desc']
         context['race_id'] = race['id']
 

@@ -216,13 +216,13 @@ Po wykorzystaniu jednorazowej właściwości przedmiotu możesz kliknąć jej op
 
 ### Wytrzymałość a obrażenia
 
-Im bardziej zużyta broń, tym mniej obrażeń zadaje. Aplikacja oblicza obrażenia ataku, następnie mnoży wynik przez aktualny procent Wytrzymałości broni i zaokrągla w dół.
+Im bardziej zużyta broń, tym mniej obrażeń zadaje. Aplikacja mnoży obrażenia ataku przez aktualny procent Wytrzymałości broni i zaokrągla końcowy wynik do najbliższej liczby całkowitej. Połówki zaokrągla w górę.
 
 **Procent Wytrzymałości = obecna Wytrzymałość ÷ maksymalna Wytrzymałość × 100%**
 
-**Obrażenia po zużyciu broni = obrażenia ataku × obecna Wytrzymałość ÷ maksymalna Wytrzymałość**, z zaokrągleniem końcowego wyniku w dół.
+**Obrażenia po zużyciu broni = obrażenia ataku × obecna Wytrzymałość ÷ maksymalna Wytrzymałość**, z zaokrągleniem końcowego wyniku do najbliższej liczby całkowitej.
 
-**Przykład.** Broń mająca **63% Wytrzymałości** zadaje **63% obrażeń**, które zadałaby w pełnym stanie. Jeśli atak przed uwzględnieniem zużycia daje **100 obrażeń**, po przeliczeniu zada **63 obrażenia**. Atak za **12 obrażeń** bronią w stanie **75%** zada **9 obrażeń**.
+**Przykład.** Atak za **100 obrażeń** przy **63% Wytrzymałości** zada **63 obrażenia**. Atak za **1 obrażenie** przy **90% Wytrzymałości** daje **0,9**, czyli **1 obrażenie** po zaokrągleniu.
 
 ### Poziom broni
 

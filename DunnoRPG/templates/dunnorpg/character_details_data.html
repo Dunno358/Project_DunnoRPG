@@ -48,13 +48,15 @@
             <span class='fas fa-running'></span><br>Ruch
         </div>
 
-        <div class='{% if chosen_character.0.inFight %}col-4{% else %}col-5{% endif %} m-0 p-1 btn btn-dark btn-outline-warning border border-warning rounded' id='Skills' onclick="show_or_hideByName(this)">
+        <button type="button" class='{% if chosen_character.0.inFight %}col-4{% else %}col-5{% endif %} m-0 p-1 btn btn-dark btn-outline-warning border border-warning rounded'
+                id="Skills" data-character-panel-toggle aria-controls="character-skills-panel" aria-expanded="false" onclick="toggleCharacterPanel(this)">
             <span class='fas fa-meteor' id="skills-tab-icon"></span><br>Umiejętności
-        </div>
+        </button>
 
-        <div class='{% if chosen_character.0.inFight %}col-3{% else %}col-5{% endif %} m-0 p-1 btn btn-dark btn-outline-warning border border-warning rounded' id='Effects' onclick="show_or_hideByName(this)">
+        <button type="button" class='{% if chosen_character.0.inFight %}col-3{% else %}col-5{% endif %} m-0 p-1 btn btn-dark btn-outline-warning border border-warning rounded'
+                id="Effects" data-character-panel-toggle aria-controls="character-effects-panel" aria-expanded="false" onclick="toggleCharacterPanel(this)">
             <span class='fas fa-theater-masks'></span><br>Efekty
-        </div>
+        </button>
     </div>
 </div>
 
@@ -1917,86 +1919,32 @@
     {% include 'dunnorpg/character_effects_block.html' with character=object %}
     
 
-    <div name='Skills' style='' class="row m-2 p-2 position-absolute d-none rounded container col card-body c-gold border border-warning bg-dark">
+    <div id="character-skills-panel" name="Skills" class="row m-2 p-2 position-absolute d-none rounded container col card-body c-gold border border-warning bg-dark">
         <p class="text-center fw-bold h4 mb-2">Umiejętności</p>
-        <ul class='m-0 p-0'>
-
-        {% if skillsMagical %}
-        <div class='row' onclick=showOrHideBlock(this,"skillsMagical")>
-            <p class='col text-center  rounded bg-gray border border-warning p-1 mb-0'>
-                Magia
-            </p>
+        <div class="btn-group mb-2" role="group" aria-label="Grupowanie umiejętności">
+            <button type="button" class="btn btn-warning" data-skill-grouping="category" aria-pressed="true" onclick="selectSkillGrouping(this)">Kategoria</button>
+            <button type="button" class="btn btn-outline-warning" data-skill-grouping="type" aria-pressed="false" onclick="selectSkillGrouping(this)">Typ</button>
         </div>
-        <div id='skillsMagical'>
-        {% for skill in skillsMagical %}
-
-            {% include 'dunnorpg/owned_skill_block.html' %}
-        {% endfor %}
-
+        <div class="p-0" data-skill-groups="category">
+            {% for category, label, skills_in_group in skill_category_groups %}
+                <details open data-skill-group="{{ category }}">
+                    <summary class="text-center rounded bg-gray border border-warning p-1">{{ label }}</summary>
+                    <div data-skill-group-cards>
+                        {% for skill in skills_in_group %}
+                            {% include 'dunnorpg/owned_skill_block.html' %}
+                        {% endfor %}
+                    </div>
+                </details>
+            {% endfor %}
         </div>
-        {% endif %}
-
-        {% if skillsMelee %}
-        <div class='row' onclick=showOrHideBlock(this,"skillsMelee")>
-            <p class='col text-center  rounded bg-gray border border-warning p-1 mb-0'>
-                Zwarcie
-            </p>
+        <div class="p-0" data-skill-groups="type" hidden>
+            {% for skill_type in skill_types %}
+                <details open data-skill-group="{{ skill_type }}">
+                    <summary class="text-center rounded bg-gray border border-warning p-1">{{ skill_type }}</summary>
+                    <div data-skill-group-cards></div>
+                </details>
+            {% endfor %}
         </div>
-        <div id='skillsMelee'>
-        {% for skill in skillsMelee %}
-
-            {% include 'dunnorpg/owned_skill_block.html' %}
-        {% endfor %}
-
-        </div>
-        {% endif %}
-
-        {% if skillsRange %}
-        <div class='row' onclick=showOrHideBlock(this,"skillsRange")>
-            <p class='col text-center  rounded bg-gray border border-warning p-1 mb-0'>
-                Dystansowe
-            </p>
-        </div>
-        <div id='skillsRange'>
-        {% for skill in skillsRange %}
-
-            {% include 'dunnorpg/owned_skill_block.html' %}
-        {% endfor %}
-
-        </div>
-        {% endif %}
-
-        {% if skillsAgility %}
-        <div class='row' onclick=showOrHideBlock(this,"skillsAgility")>
-            <p class='col text-center  rounded bg-gray border border-warning p-1 mb-0'>
-                Zwinność
-            </p>
-        </div>
-        <div id='skillsAgility'>
-        {% for skill in skillsAgility %}
-
-            {% include 'dunnorpg/owned_skill_block.html' %}
-        {% endfor %}
-
-        </div>
-        {% endif %}
-
-        {% if skillsOther %}
-        <div class='row' onclick=showOrHideBlock(this,"skillsOther")>
-            <p class='col text-center  rounded bg-gray border border-warning p-1 mb-0'>
-                Inne
-            </p>
-        </div>
-        <div id='skillsOther'>
-        {% for skill in skillsOther %}
-
-            {% include 'dunnorpg/owned_skill_block.html' %}
-        {% endfor %}
-
-        </div>
-        {% endif %}
-
-        <ul>
     </div>
 </div>
 

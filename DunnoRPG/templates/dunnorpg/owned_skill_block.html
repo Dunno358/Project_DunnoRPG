@@ -1,7 +1,8 @@
 {% load filters %}
 {% load l10n %}
 
-<div class='w-100 bg-gray bg-gradient border border-warning rounded m-0 p-2 mt-2 mb-1' data-skill-card>
+<div class='w-100 bg-gray bg-gradient border border-warning rounded m-0 p-2 mt-2 mb-1'
+     data-skill-card="{{ skill.id|unlocalize }}" data-category="{{ category }}" data-type="{{ skill.group_type }}">
     <div class="row m-0 p-0 align-items-center">
         <div class="col m-0 p-0 h5 text-center">
             <a class='c-gold fst-italic text-decoration-none' href='#' onclick="showIframe('/dunnorpg/skills/{{ skill.original_id }}'); return false;">

@@ -902,6 +902,48 @@ function toggleSkillDetails(button){
     button.setAttribute('aria-label', collapsed ? 'Rozwiń umiejętność' : 'Zwiń umiejętność')
 }
 
+function selectSkillGrouping(selectedButton){
+    if(selectedButton.getAttribute('aria-pressed') === 'true') return
+
+    const panel = selectedButton.closest('[name="Skills"]')
+    const mode = selectedButton.dataset.skillGrouping
+    const destinations = new Map()
+    panel.querySelectorAll('[data-skill-groups]').forEach(groups => {
+        groups.hidden = groups.dataset.skillGroups !== mode
+        if(!groups.hidden){
+            groups.querySelectorAll('[data-skill-group]').forEach(group => {
+                destinations.set(group.dataset.skillGroup, group.querySelector('[data-skill-group-cards]'))
+            })
+        }
+    })
+
+    const cards = [...panel.querySelectorAll('[data-skill-card]')]
+    cards.sort((first, second) => first.dataset.skillCard - second.dataset.skillCard)
+    cards.forEach(card => destinations.get(card.dataset[mode]).append(card))
+
+    panel.querySelectorAll('[data-skill-grouping]').forEach(button => {
+        const selected = button === selectedButton
+        button.setAttribute('aria-pressed', String(selected))
+        button.classList.toggle('btn-warning', selected)
+        button.classList.toggle('btn-outline-warning', !selected)
+    })
+}
+
+function preserveSkillGrouping(currentRoot, nextRoot){
+    const selected = currentRoot.querySelector('[data-skill-grouping][aria-pressed="true"]')
+    const nextButton = nextRoot.querySelector(`[data-skill-grouping="${selected.dataset.skillGrouping}"]`)
+    selectSkillGrouping(nextButton)
+
+    nextRoot.querySelectorAll('[data-skill-groups]').forEach(nextGroups => {
+        const currentGroups = currentRoot.querySelector(`[data-skill-groups="${nextGroups.dataset.skillGroups}"]`)
+        const openByGroup = new Map([...currentGroups.querySelectorAll('[data-skill-group]')]
+            .map(group => [group.dataset.skillGroup, group.open]))
+        nextGroups.querySelectorAll('[data-skill-group]').forEach(group => {
+            group.open = openByGroup.get(group.dataset.skillGroup) ?? group.open
+        })
+    })
+}
+
 function selectEffectsPanel(selectedButton){
     const block = selectedButton.closest('[name="Effects"]')
     selectedButton.parentElement.querySelectorAll('button[aria-controls]').forEach(button => {
@@ -1825,7 +1867,7 @@ function readEffectDisadvantages(body){
 
 function calculateAttackDamage(dice, strength, bonuses, advantageRoll, ammoModifier, durability){
     const damage = (dice + Math.floor(strength / 2) + bonuses + advantageRoll) * ammoModifier * durability
-    return Math.floor(damage + Number.EPSILON * Math.max(1, Math.abs(damage)) * 4)
+    return Math.round(damage + Number.EPSILON * Math.max(1, Math.abs(damage)) * 4)
 }
 
 function getWeaponRollBonuses(hand, action){
@@ -1873,6 +1915,7 @@ function renderAttackDetails(attack, hit, critical, saved, finalAp){
     const strengthBonus = Math.floor(attack.strength / 2)
     const baseDamage = attack.dice - attack.damagePenalty + strengthBonus + attack.effectBonus + attack.amuletBonus + attack.weaponBonus + attack.advantageRoll - attack.disadvantage
     const ammoDamage = baseDamage * attack.ammoModifier
+    const adjustedDamage = number(ammoDamage * attack.durability)
     const criticalAp = attack.baseAp * (critical.ap_multiplier - 1) + critical.ap_bonus
 
     lines.push('Celność:', `K20: ${number(accuracy.dice)}`)
@@ -1897,7 +1940,10 @@ function renderAttackDetails(attack, hit, critical, saved, finalAp){
     lines.push(`Suma = ${number(baseDamage)}`)
     if(attack.ammoModifier !== 1){ lines.push(`Amunicja: ${number(baseDamage)}*${number(attack.ammoModifier)}=${number(ammoDamage)}`) }
     if(attack.durabilityBefore !== null){
-        lines.push(`Wytrzymałość: ${number(attack.durability * 100)}%*${number(ammoDamage)}=${number(attack.result)}`)
+        lines.push(`Wytrzymałość: ${number(attack.durability * 100)}%*${number(ammoDamage)}=${adjustedDamage}`)
+    }
+    if(adjustedDamage !== number(attack.result)){
+        lines.push(`Obrażenia po zaokrągleniu: ${number(attack.result)}`)
     }
 
     lines.push('', 'AP:')
@@ -2613,38 +2659,20 @@ function show_block(instance){
         }
     };
 
-function show_or_hideByName(instance, changeColor=false, directId=false){
+function setCharacterPanelOpen(button, panel, open){
+    panel.classList.toggle('d-none', !open)
+    button.setAttribute('aria-expanded', String(open))
+    button.classList.toggle('btn-outline-primary', open)
+    button.classList.toggle('border-primary', open)
+    button.classList.toggle('btn-outline-warning', !open)
+    button.classList.toggle('border-warning', !open)
+    button.querySelector('#skills-tab-icon')?.classList.toggle('fa-spin', open)
+}
 
-    let element = document.getElementsByName(instance.id)[0]
-    if(directId){
-        element = document.getElementById(instance)
-    }
-    
-    if (element.classList.contains('d-none')){
-        element.classList.remove('d-none')
-
-        instance.classList.remove('btn-outline-warning')
-        instance.classList.remove('border-warning')
-
-        instance.classList.add('btn-outline-primary')
-        instance.classList.add('border-primary')
-        if(instance.id === 'Skills'){
-            document.getElementById('skills-tab-icon').classList.add('fa-spin')
-        }
-    }
-    else{
-        element.classList.add('d-none')
-
-        instance.classList.remove('btn-outline-primary')
-        instance.classList.remove('border-primary')
-
-        instance.classList.add('btn-outline-warning')
-        instance.classList.add('border-warning')
-        if(instance.id === 'Skills'){
-            document.getElementById('skills-tab-icon').classList.remove('fa-spin')
-        }
-    }
-};
+function toggleCharacterPanel(button){
+    const panel = document.getElementById(button.getAttribute('aria-controls'))
+    setCharacterPanelOpen(button, panel, panel.classList.contains('d-none'))
+}
 
 function show_or_hideById(id){
     let element = document.getElementById(id)
@@ -2778,12 +2806,8 @@ async function refreshCharacterDetailsData(requestUrl = characterDetailsUrl.href
 
     refreshRoot.dataset.refreshing = 'true'
     const scrollPosition = {left: window.scrollX, top: window.scrollY}
-    const panelVisibility = [...refreshRoot.querySelectorAll('.card-body[name]')].map(panel => ({
-        name: panel.getAttribute('name'), hidden: panel.classList.contains('d-none'),
-    }))
-    const skillVisibility = [...refreshRoot.querySelectorAll('[id^="skill-details-"], #skillsMagical, #skillsMelee, #skillsRange, #skillsAgility, #skillsOther')].map(block => ({
-        id: block.id, hidden: block.classList.contains('d-none'), display: block.style.display,
-        headingClass: block.id.startsWith('skills') ? block.previousElementSibling?.className : null,
+    const skillVisibility = [...refreshRoot.querySelectorAll('[id^="skill-details-"]')].map(block => ({
+        id: block.id, hidden: block.classList.contains('d-none'),
     }))
     const refreshingMessage = showMessage('Odświeżanie danych postaci…', 'warning')
     try{
@@ -2809,20 +2833,19 @@ async function refreshCharacterDetailsData(requestUrl = characterDetailsUrl.href
         }
 
         preserveEffectsBlockState(refreshRoot, nextRefreshRoot)
+        preserveSkillGrouping(refreshRoot, nextRefreshRoot)
+        nextRefreshRoot.querySelectorAll('[data-character-panel-toggle]').forEach(button => {
+            const panelSelector = '#' + button.getAttribute('aria-controls')
+            const previousPanel = refreshRoot.querySelector(panelSelector)
+            const nextPanel = nextRefreshRoot.querySelector(panelSelector)
+            setCharacterPanelOpen(button, nextPanel, !previousPanel.classList.contains('d-none'))
+        })
         refreshRoot.replaceWith(nextRefreshRoot)
         initCharacterDetailDynamicContent()
-        panelVisibility.forEach(state => {
-            const panel = [...nextRefreshRoot.querySelectorAll('.card-body[name]')].find(panel => panel.getAttribute('name') === state.name)
-            panel?.classList.toggle('d-none', state.hidden)
-        })
         skillVisibility.forEach(state => {
             const block = document.getElementById(state.id)
             if(!block) return
             block.classList.toggle('d-none', state.hidden)
-            block.style.display = state.display
-            if(state.headingClass !== null && block.previousElementSibling){
-                block.previousElementSibling.className = state.headingClass
-            }
             const button = nextRefreshRoot.querySelector(`[aria-controls="${state.id}"]`)
             if(button){
                 button.textContent = state.hidden ? '+' : '-'

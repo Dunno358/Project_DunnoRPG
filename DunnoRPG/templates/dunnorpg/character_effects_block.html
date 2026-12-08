@@ -1,7 +1,7 @@
 {% load filters %}
 {% character_mutations character as mutations %}
 
-<div name="Effects" data-disadvantages="{{ character|effectDisadvantageDice|join:',' }}"
+<div id="character-effects-panel" name="Effects" data-disadvantages="{{ character|effectDisadvantageDice|join:',' }}"
      data-advantages="{{ character|effectAdvantageDice|join:',' }}"
      data-dodge-disadvantages="{{ character|effectDisadvantageDice:True|join:',' }}"
      data-dodge-disabled="{{ character|dodgeDisabled|yesno:'true,false' }}"
