@@ -53,6 +53,7 @@
                     data-range="{{ skill.range|default_if_none:''|unlocalize }}" data-dice="{{ skill.dice|default_if_none:'' }}" data-ap="{{ skill.ap|default_if_none:''|unlocalize }}"
                     data-needed-acc="{{ skill.needed_acc|default_if_none:''|unlocalize }}" data-effects="{{ skill.effects|default_if_none:'' }}"
                     data-accuracy-bonus-sides="{{ skill.accuracy_bonus_sides|unlocalize }}"
+                    data-damage-penalty-sides="{{ skill.damage_penalty_sides|unlocalize }}"
                     data-damage-type="{{ skill.dmg_type|default_if_none:'' }}"
                     data-int-empowerment="{{ skill.int_empowerment }}" onclick="useSkill(this)">Użyj</button>
         </div>

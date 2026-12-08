@@ -226,13 +226,15 @@ class Skills(models.Model):
 
 class Skills_Decs(models.Model):
     ACCURACY_DIE = re.compile(r'K([1-9][0-9]*)', re.IGNORECASE | re.ASCII)
-    ACCURACY_HELP = 'Wpisz liczbę całkowitą lub kość, np. K6, jeśli włączono trigger_attack.'
+    SUBTRACT_DIE = re.compile(r'-([1-9][0-9]*)')
+    ACCURACY_HELP = 'Przy trigger_attack wpisz np. K6, aby dodać rzut K6, lub -6, aby go odjąć. Bez trigger_attack wpisz wymagany CEL.'
+    DICE_HELP = 'Przy trigger_attack wpisz -6, aby odjąć rzut K6 od rzutu obrażeń broni.'
 
     name = models.CharField(max_length=100)
     category = models.CharField(max_length = 50, null = True)
     type = models.CharField(max_length=50, null=True, blank=True)
     range_lvl1 = models.IntegerField(null=True, blank=True)
-    dice_lvl1 = models.CharField(max_length=50, null=True, blank=True)
+    dice_lvl1 = models.CharField(max_length=50, null=True, blank=True, help_text=DICE_HELP)
     ap_lvl1 = models.IntegerField(null=True, blank=True)
     effects_lvl1 = models.TextField(null=True, blank=True)
     trigger_attack_lvl1 = models.BooleanField(null=True, blank=True)
@@ -240,7 +242,7 @@ class Skills_Decs(models.Model):
     needed_acc_lvl1 = models.CharField(max_length=12, null=True, blank=True, help_text=ACCURACY_HELP)
     dmg_type_lvl1 = models.CharField(max_length=50, null=True, blank=True)
     range_lvl2 = models.IntegerField(null=True, blank=True)
-    dice_lvl2 = models.CharField(max_length=50, null=True, blank=True)
+    dice_lvl2 = models.CharField(max_length=50, null=True, blank=True, help_text=DICE_HELP)
     ap_lvl2 = models.IntegerField(null=True, blank=True)
     effects_lvl2 = models.TextField(null=True, blank=True)
     trigger_attack_lvl2 = models.BooleanField(null=True, blank=True)
@@ -248,7 +250,7 @@ class Skills_Decs(models.Model):
     needed_acc_lvl2 = models.CharField(max_length=12, null=True, blank=True, help_text=ACCURACY_HELP)
     dmg_type_lvl2 = models.CharField(max_length=50, null=True, blank=True)
     range_lvl3 = models.IntegerField(null=True, blank=True)
-    dice_lvl3 = models.CharField(max_length=50, null=True, blank=True)
+    dice_lvl3 = models.CharField(max_length=50, null=True, blank=True, help_text=DICE_HELP)
     ap_lvl3 = models.IntegerField(null=True, blank=True)
     effects_lvl3 = models.TextField(null=True, blank=True)
     trigger_attack_lvl3 = models.BooleanField(null=True, blank=True)
@@ -256,7 +258,7 @@ class Skills_Decs(models.Model):
     needed_acc_lvl3 = models.CharField(max_length=12, null=True, blank=True, help_text=ACCURACY_HELP)
     dmg_type_lvl3 = models.CharField(max_length=50, null=True, blank=True)
     range_lvl4 = models.IntegerField(null=True, blank=True)
-    dice_lvl4 = models.CharField(max_length=50, null=True, blank=True)
+    dice_lvl4 = models.CharField(max_length=50, null=True, blank=True, help_text=DICE_HELP)
     ap_lvl4 = models.IntegerField(null=True, blank=True)
     effects_lvl4 = models.TextField(null=True, blank=True)
     trigger_attack_lvl4 = models.BooleanField(null=True, blank=True)
@@ -322,9 +324,19 @@ class Skills_Decs(models.Model):
                 if isinstance(value, str):
                     value = value.strip() or None
             parameters[field] = value
-        needed_acc = parameters['needed_acc']
-        accuracy_die = self.ACCURACY_DIE.fullmatch(str(needed_acc)) if parameters['trigger_attack'] else None
-        parameters['accuracy_bonus_sides'] = int(accuracy_die[1]) if accuracy_die else 0
+        parameters['accuracy_bonus_sides'] = 0
+        parameters['damage_penalty_sides'] = 0
+        if parameters['trigger_attack']:
+            needed_acc = str(parameters['needed_acc'])
+            accuracy_bonus = self.ACCURACY_DIE.fullmatch(needed_acc)
+            accuracy_penalty = self.SUBTRACT_DIE.fullmatch(needed_acc)
+            damage_penalty = self.SUBTRACT_DIE.fullmatch(str(parameters['dice']))
+            if accuracy_bonus:
+                parameters['accuracy_bonus_sides'] = int(accuracy_bonus[1])
+            elif accuracy_penalty:
+                parameters['accuracy_bonus_sides'] = -int(accuracy_penalty[1])
+            if damage_penalty:
+                parameters['damage_penalty_sides'] = int(damage_penalty[1])
         return parameters
 
     @staticmethod
