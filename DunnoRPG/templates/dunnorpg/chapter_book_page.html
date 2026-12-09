@@ -6,11 +6,11 @@
     <article class="mechanics-book mx-auto" data-book-page data-book-title="{{ book_document_title }}"
              style="--book-paper: url('{% static 'DunnoRPG/img/images/old_page.avif' %}')">
         {% if chapter_html %}
-            <a href="{% url 'info_mechanics_contents' %}" data-book-link>
+            <a href="{{ contents_url }}" data-book-link>
                 <i class="fas fa-arrow-left" aria-hidden="true"></i> Wróć do spisu treści
             </a>
         {% else %}
-            <a href="{% url 'info_mechanics' %}" data-book-link>
+            <a href="{{ cover_url }}" data-book-link>
                 <i class="fas fa-arrow-left" aria-hidden="true"></i> Wróć na okładkę
             </a>
         {% endif %}
@@ -18,11 +18,11 @@
         {% if chapter_html %}
             <div class="mechanics-book-content">{{ chapter_html|safe }}</div>
         {% else %}
-            <nav aria-labelledby="mechanics-contents">
-                <h2 id="mechanics-contents">Spis treści</h2>
+            <nav aria-labelledby="book-contents">
+                <h2 id="book-contents">Spis treści</h2>
                 <ul>
                     {% for entry in contents_entries %}
-                        <li><a href="{% url 'info_mechanics_chapter' entry.id %}" data-book-link>{{ entry.title }}</a></li>
+                        <li><a href="{{ entry.url }}" data-book-link>{{ entry.title }}</a></li>
                     {% endfor %}
                 </ul>
             </nav>

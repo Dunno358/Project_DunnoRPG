@@ -4944,10 +4944,11 @@ class InfoStory(InfoBook):
         return context
 
 
-class InfoMechanics(InfoBook):
-    template_name = 'info-mechanics.html'
-    page_template_name = 'dunnorpg/mechanics_page.html'
-    book_path = Path(__file__).resolve().parent / 'json_data' / 'mechanics.md'
+class InfoChapterBook(InfoBook):
+    template_name = 'info-chapter-book.html'
+    page_template_name = 'dunnorpg/chapter_book_page.html'
+    alphabetical_contents = False
+    superuser_chapters = ()
 
     @staticmethod
     def add_mobile_table_labels(chapter):
@@ -4984,29 +4985,40 @@ class InfoMechanics(InfoBook):
         context['page_title'] = markdown.Meta['title'][0]
         context['cover_subtitle'] = markdown.Meta['subtitle'][0]
         context['book_document_title'] = f"{context['cover_subtitle']} | {context['page_title']}"
+        context['cover_url'] = reverse(self.url_name)
+        context['contents_url'] = reverse(f'{self.url_name}_contents')
         context['is_cover'] = not contents and chapter is None
         if context['is_cover']:
-            context['next_page_url'] = reverse('info_mechanics_contents')
+            context['next_page_url'] = context['contents_url']
             context['next_page_label'] = 'Otwórz spis treści'
-            context['pagination_label'] = 'Nawigacja księgi mechanik'
+            context['pagination_label'] = self.pagination_label
             return context
 
         book = BeautifulSoup(book_html, 'html.parser')
+        headings = book.find_all('h2', id=True, recursive=False)
+        if not self.request.user.is_superuser:
+            headings = [heading for heading in headings if heading['id'] not in self.superuser_chapters]
+
         if contents:
             entries = [
-                {'id': heading['id'], 'title': heading.get_text()}
-                for heading in book.find_all('h2', id=True, recursive=False)
+                {
+                    'url': reverse(f'{self.url_name}_chapter', kwargs={'chapter': heading['id']}),
+                    'title': heading.get_text(),
+                }
+                for heading in headings
             ]
-            alphabet = 'aąbcćdeęfghijklłmnńoópqrsśtuvwxyzźż'
-            sort_weights = str.maketrans({
-                letter: chr(position)
-                for position, letter in enumerate(alphabet, start=ord('a'))
-            })
-            context['contents_entries'] = sorted(
-                entries, key=lambda entry: normalize('NFC', entry['title'].casefold()).translate(sort_weights),
-            )
+            if self.alphabetical_contents:
+                alphabet = 'aąbcćdeęfghijklłmnńoópqrsśtuvwxyzźż'
+                sort_weights = str.maketrans({
+                    letter: chr(position)
+                    for position, letter in enumerate(alphabet, start=ord('a'))
+                })
+                entries.sort(
+                    key=lambda entry: normalize('NFC', entry['title'].casefold()).translate(sort_weights),
+                )
+            context['contents_entries'] = entries
         else:
-            heading = book.find('h2', id=chapter, recursive=False)
+            heading = next((heading for heading in headings if heading['id'] == chapter), None)
             if heading is None:
                 raise Http404
             chapter_nodes = [str(heading)]
@@ -5020,6 +5032,20 @@ class InfoMechanics(InfoBook):
             context['book_document_title'] = f"{context['chapter_title']} | {context['book_document_title']}"
             context['chapter_html'] = str(chapter_content)
         return context
+
+
+class InfoMechanics(InfoChapterBook):
+    book_path = Path(__file__).resolve().parent / 'json_data' / 'mechanics.md'
+    url_name = 'info_mechanics'
+    pagination_label = 'Nawigacja księgi mechanik'
+    alphabetical_contents = True
+
+
+class InfoApplication(InfoChapterBook):
+    book_path = Path(__file__).resolve().parent / 'json_data' / 'application.md'
+    url_name = 'info_application'
+    pagination_label = 'Nawigacja przewodnika po aplikacji'
+    superuser_chapters = ('panel-gm',)
 
 
 #Info options:    
