@@ -226,7 +226,7 @@ Im bardziej zużyta broń, tym mniej obrażeń zadaje. Aplikacja mnoży obrażen
 
 ### Poziom broni
 
-Broń dzieli się na tiery **T1–T6**. W obrębie podobnych broni wyższy tier zwykle oznacza większe obrażenia, wyższą wagę i wyższą cenę. Dokładne wartości sprawdzisz na karcie przedmiotu.
+Broń dzieli się na tiery **T1-T6**. W obrębie podobnych broni wyższy tier zwykle oznacza większe obrażenia, wyższą wagę i wyższą cenę. Dokładne wartości sprawdzisz na karcie przedmiotu.
 
 Koszt naprawy zależy od ceny broni i stopnia jej zużycia. Przy takim samym procentowym zużyciu droższa broń ma wyższy bazowy koszt naprawy.
 
@@ -251,7 +251,7 @@ O przeznaczeniu przedmiotu decyduje miejsce wskazane na jego karcie. Przykładow
 
 Kategorie wagowe od najlżejszej do najcięższej to **Lekkie**, **Lekkie+**, **Średnie**, **Średnie+** i **Ciężkie**. Klasa wyznacza najwyższą kategorię, jaką postać może nosić na głowie, torsie, rękach i nogach. Jeśli limit klasy to **Średnie**, możesz założyć również pancerz Lekki lub Lekki+.
 
-Elementy pancerza mają też tiery **T1–T6**. Waga założonego pancerza wlicza się do udźwigu i wpływa na kary do Zręczności (ZRE) i Celności (CEL). Szczegóły są w rozdziale [Udźwig](../udzwig/).
+Elementy pancerza mają też tiery **T1-T6**. Waga założonego pancerza wlicza się do udźwigu i wpływa na kary do Zręczności (ZRE) i Celności (CEL). Szczegóły są w rozdziale [Udźwig](../udzwig/).
 
 ### Wytrzymałość a ochrona
 
@@ -265,11 +265,11 @@ Element dający **5 Pancerza** ma więc **250 maksymalnej Wytrzymałości**. Dop
 
 | Obecna Wytrzymałość elementu o bazowym Pancerzu 5 | Aktualny Pancerz |
 | --- | --- |
-| 200–250 | 5 |
-| 150–199 | 4 |
-| 100–149 | 3 |
-| 50–99 | 2 |
-| 1–49 | 1 |
+| 200-250 | 5 |
+| 150-199 | 4 |
+| 100-149 | 3 |
+| 50-99 | 2 |
+| 1-49 | 1 |
 | 0 | 0 |
 
 **Przykład.** Pancerz o maksymalnej Wytrzymałości **250** i obecnej **123** daje **3 Pancerza**. Jego ochrona spadnie do **2 Pancerza**, gdy Wytrzymałość spadnie poniżej **100**. Każdy element przeliczaj osobno według jego aktualnego stanu.
@@ -483,6 +483,91 @@ Jeśli postać kończy wydarzenie lub dzień w stanie **Pijany**, dostaje **Kaca
 - **Ogólne Utrudnienie** do rzutów przez pierwszą rundę następnego wydarzenia.
 - **-1 Mobilności** przez cały czas trwania Kaca.
 
+## Gry karczemne
+
+Partie rozgrywacie przy stole. Do zakładów używacie **Monety** na swoich kartach postaci.
+
+### Karczmy, gry i stawki
+
+MG ustala typ lokalu oraz to, czy w danej scenie jest wolny stół i można znaleźć przeciwników. Wielkość miejscowości pomaga dobrać lokal. W dużym mieście może działać zarówno mała karczma, jak i salon gry.
+
+| Lokal | Dostępne gry | Kość | Minimalna stawka | Maksymalna stawka | Prowizja właściciela |
+| --- | --- | --- | --- | --- | --- |
+| Mała karczma | Kości, jeśli znajdzie się drugi chętny | K6 | 1 × wynik | 2 × wynik | Bez prowizji |
+| Gospoda przy trakcie | Kości przez cały dzień. Blackjack wieczorem, gdy jest co najmniej dwóch chętnych | K10 | 1 × wynik | 3 × wynik | Kości 0%, blackjack 2-3% |
+| Karczma miejska | Kości i blackjack, gdy lokal jest otwarty. Poker z wymianą wieczorem przy czynnym stole karcianym | K10 | 2 × wynik | 5 × wynik | Kości 0%, poker 5%, blackjack 2-3% |
+| Salon gry | Blackjack i poker z kartami wspólnymi w godzinach gry. Kości przy prywatnym stoliku, jeśli obsługa go udostępni | K20 | 5 × wynik | 10 × wynik | Poker 5%, blackjack 3%, kości 0-5% zależnie od organizacji stolika |
+
+Przed pierwszą partią przy danym stole MG rzuca raz kością wskazaną dla lokalu. Ten sam wynik podstawia do obu limitów stawek i używa go do końca sceny. Jeśli w gospodzie przy trakcie na K10 wypadnie **7**, można zagrać o **7-21 monet od osoby**. Domyślny budżet każdego przeciwnika prowadzonego przez MG wynosi **dwukrotność maksymalnej stawki**, czyli w tym wypadku 42 monety. Zmienia się po każdej partii.
+
+Przed rzutami lub rozdaniem kart uzgodnijcie jedną stawkę w pełnych monetach w granicach limitu. Każdy uczestnik wpłaca tyle samo i musi mieć na to środki. MG ogłasza wysokość prowizji przed wpłatą. Jeśli tabela podaje przedział, MG wybiera stawkę w jego granicach.
+
+Przy wypłacie właściciel pobiera prowizję od **całej puli**, zaokrąglając ją w dół do **0,1 monety**. Wygrany bierze resztę. Przy remisie zwycięzcy dzielą wypłatę możliwie po równo z dokładnością do 0,1 monety. Ewentualną resztę rozdajcie po 0,1 monety w kolejności gry, od pierwszego ze zwycięzców. Gdy zasady nakazują zwrot wpłat, każdy odzyskuje pełną wpłatę.
+
+**Przykład.** Cztery osoby grają w pokera w karczmie miejskiej i wpłacają po 15 monet. Z puli **60 monet** właściciel zatrzymuje **3 monety** prowizji (5%), a zwycięzca dostaje **57 monet**.
+
+Do rzutów w Kościach i testów oszustwa stosuj premie, kary i przerzuty zgodnie z opisem efektu lub umiejętności. Okoliczności dotyczące danego testu rozliczacie jako **+K6 za Przewagę** i **−K6 za Utrudnienie**. Partie odbywają się poza walką, więc nie korzystają z [Bilansu Przewagi i Utrudnień](../przewaga-i-utrudnienie/). Wartości kart wynikają z zasad danej gry.
+
+### Kości
+
+Gra dla **dwóch osób**. Każdy rzuca **K100**, a wygrywa wyższy wynik. Przy remisie obaj rzucają **K20** i porównują wyniki dogrywki. Powtarzają dogrywkę aż do rozstrzygnięcia.
+
+Po ujawnieniu K100, przed ustaleniem zwycięzcy lub rozpoczęciem dogrywki, każdy może raz potajemnie zgłosić MG próbę podmiany rzutu. Obaj podejmują tę decyzję przed rozliczeniem prób. Oszukujący rzuca **K20 + Zręczność (ZRE)**, a przeciwnik rzuca **K20 + Spostrzegawczość (SPO)**. Użyjcie wartości po modyfikatorach.
+
+- **Wyższy wynik oszukującego** pozwala mu przerzucić K100. Nowy wynik zastępuje poprzedni, nawet jeśli jest niższy.
+- **Remis lub wyższy wynik obserwatora** oznacza, że dostrzega próbę. Wynik K100 się nie zmienia. Obserwator może zignorować próbę, zgłosić ją obsłudze albo zażądać unieważnienia partii. MG rozstrzyga reakcję obsługi.
+
+Jeśli obaj próbują oszukać, wykonajcie dwa osobne testy. Po rozliczeniu obu prób i reakcji na wykrycie porównajcie ostateczne wyniki K100, o ile partia nadal trwa.
+
+### Blackjack
+
+Gra dla **2-6 osób** jedną talią zawierającą **52 zwykłe karty, dwa Jokery, jedną Pustą Kartę i jedną Czarną Kartę**. Każdy dostaje dwie zakryte karty. W swojej kolejce może dobierać po jednej albo spasować. Kończy dobieranie, gdy skończy się talia lub gdy suma przekracza **21** nawet po policzeniu asów po 1. Gdy wszyscy skończą dobierać, przejdźcie do sprawdzenia kart. Po rozliczeniu kart specjalnych wygrywa największa suma do **21** włącznie. Jeśli wszyscy przekroczą 21, każdy odzyskuje swoją wpłatę.
+
+- **2-10** mają wartość z karty. **Walet, dama i król** są warte po 10.
+- **As** ma wartość **1 albo 11**. Wybierz wartości asów tak, żeby uzyskać najwyższą sumę do 21.
+
+#### Karty specjalne
+
+Karty specjalne rozliczcie w podanej kolejności. Ich efekty mogą przywrócić do gry rękę, która wcześniej przekroczyła 21.
+
+1. **Joker** jest wart 0. Przed odkryciem rąk jego właściciel wybiera jedno z dwóch zagrań. Jeśli ma oba Jokery, używa ich w ten sam sposób i rozlicza efekt każdego osobno.
+
+    - **Dobranie.** Wyłóż całą rękę wraz z Jokerem. Wybrany przez Ciebie przeciwnik musi dobrać jedną losową kartę z talii i wyłożyć ją do sprawdzenia. Jeśli talia jest pusta, pomiń dobieranie.
+    - **Odrzucenie.** Wyłóż samego Jokera lub oba Jokery. Za każdego z nich wskaż przeciwnika, który wybiera w ciemno jedną z Twoich zakrytych kart. Odrzuć wybrane karty bez rozliczania ich efektów, a potem odkryj pozostałe karty. Możesz wybrać to zagranie również po przekroczeniu 21, jeśli masz co najmniej jedną zakrytą kartę do odrzucenia za każdego wyłożonego Jokera.
+
+    Najpierw rozliczcie wszystkie odrzucenia. Potem, gdy wszystkie pozostałe karty są odkryte, rozliczcie dobrania w kolejności graczy. Jeśli w ten sposób dobierzecie Jokera, rozliczcie jego efekt dobrania. Pustą lub Czarną Kartę dobraną w ten sposób rozliczcie w następnym właściwym kroku.
+
+2. **Pusta Karta** przyjmuje wynik rzutu wybraną przez właściciela kością K4, K6, K8, K10, K12 lub K20.
+3. **Czarna Karta** jest warta 0. Niszczy kartę o największej wartości spośród wszystkich kart wyłożonych na stół do sprawdzenia. Jeśli kilka kart ma tę samą najwyższą wartość, niszczy je wszystkie. Na potrzeby tego efektu każdy as jest wart 11, a Pusta Karta ma wylosowaną wartość. Zniszczone karty wypadają z punktacji.
+
+### Poker
+
+W obu wariantach gra **2-5 osób** jedną talią 52 kart. Wygrywa gracz z najsilniejszym układem pięciu kart.
+
+#### Karczma miejska - poker z wymianą
+
+Każdy dostaje **pięć zakrytych kart**. W swojej kolejce może raz wymienić dowolną liczbę kart na tyle samo nowych. Odrzucone karty odkłada się na bok. Następnie wszyscy odkrywają swoje ręce.
+
+#### Salon gry - poker z kartami wspólnymi
+
+Każdy dostaje **dwie zakryte karty**, a krupier wykłada **trzy wspólne karty** zakryte na stole. Przy sprawdzeniu krupier odkrywa wszystkie trzy naraz, a gracze pokazują swoje karty. Każdy tworzy układ z obu kart z ręki i wszystkich trzech kart wspólnych.
+
+#### Układy kart
+
+| Układ od najsilniejszego | Karty |
+| --- | --- |
+| Poker | Pięć kolejnych kart w jednym kolorze |
+| Kareta | Cztery karty tej samej wartości |
+| Full | Trójka i para |
+| Kolor | Pięć kart tego samego znaku, np. pięć kierów |
+| Strit | Pięć kolejnych kart |
+| Trójka | Trzy karty tej samej wartości |
+| Dwie pary | Dwie pary różnych wartości |
+| Para | Dwie karty tej samej wartości |
+| Wysoka karta | Ręka bez powyższych układów |
+
+Przy tym samym układzie porównajcie najpierw tworzące go wartości. Przy fullu najpierw liczy się trójka, przy dwóch parach najpierw wyższa para, a w stricie i pokerze najwyższa karta sekwencji. As jest najwyższy, ale może też otwierać sekwencję **A-2-3-4-5**, w której najwyższą kartą jest 5. Przy kolorze i wysokiej karcie porównajcie wszystkie karty od najwyższej. Przy parze, dwóch parach, trójce i karecie po porównaniu układu porównajcie pozostałe karty od najwyższej. Przy identycznych wartościach obowiązuje remis bez rozstrzygania według znaku karty.
+
 ## Mutacje
 
 Postać może otrzymać mutację, która nadaje jej specjalną właściwość. Mutacje są fizycznymi zmianami ciała i utrzymują się po użyciu czarów oczyszczających.
@@ -525,7 +610,7 @@ Na schodach postać stojąca wyżej ma **Przewagę** do akcji przeciw postaci st
 
 ### Tłum
 
-W tłumie postać porusza się z **połową Mobilności**. Atakując z sąsiedniego heksu, rozliczasz trafienie na zwykłych zasadach. Z dalszej odległości wykonaj osobny rzut **K20 za każdy heks tłumu między atakującym a celem**, zaczynając od najbliższego atakującemu. Wynik **1–10** zatrzymuje atak na tym heksie i oznacza śmierć postronnej osoby z tłumu. Przy **11–20** przejdź do następnego heksu. Jeśli atak przejdzie przez cały tłum, rozlicz go wobec zamierzonego celu.
+W tłumie postać porusza się z **połową Mobilności**. Atakując z sąsiedniego heksu, rozliczasz trafienie na zwykłych zasadach. Z dalszej odległości wykonaj osobny rzut **K20 za każdy heks tłumu między atakującym a celem**, zaczynając od najbliższego atakującemu. Wynik **1-10** zatrzymuje atak na tym heksie i oznacza śmierć postronnej osoby z tłumu. Przy **11-20** przejdź do następnego heksu. Jeśli atak przejdzie przez cały tłum, rozlicz go wobec zamierzonego celu.
 
 **Przykład.** Między atakującym a celem są trzy heksy tłumu. Jeśli na pierwszym wypadnie 14, a na drugim 8, atak zatrzymuje się na drugim heksie.
 
@@ -676,8 +761,8 @@ Wzmocnienie z Nadwyżki INT wybierasz i rozliczasz przy stole.
 | Nadwyżka INT | Wzmocnienie przed uwzględnieniem limitu poziomu |
 | --- | --- |
 | 0 | Brak |
-| 1–2 | Lekkie |
-| 3–4 | Średnie |
+| 1-2 | Lekkie |
+| 3-4 | Średnie |
 | 5 lub więcej | Duże, a na poziomie 4 **Potężne** |
 
 Poziom umiejętności ogranicza siłę wzmocnienia. Na **poziomie 1** maksimum to Lekkie, na **poziomie 2** Średnie, na **poziomie 3** Duże, a na **poziomie 4** Potężne.
@@ -737,8 +822,8 @@ Zliczaj osobno **udane i nieudane próby**:
 | Wynik K20 | Co się dzieje? |
 | --- | --- |
 | 1 | Stan gwałtownie się pogarsza. Zapisz **2 nieudane próby**. |
-| 2–10 | Postać krwawi coraz mocniej. Zapisz **1 nieudaną próbę**. |
-| 11–19 | Postać powoli się stabilizuje. Zapisz **1 udaną próbę**. |
+| 2-10 | Postać krwawi coraz mocniej. Zapisz **1 nieudaną próbę**. |
+| 11-19 | Postać powoli się stabilizuje. Zapisz **1 udaną próbę**. |
 | 20 | Postać **odzyskuje przytomność**. Rzuć **K4** - tyle PŻ odzyskuje. |
 
 **3 nieudane próby oznaczają [śmierć postaci](../smierc-postaci/).** Przy **3 udanych próbach postać jest ustabilizowana**: pozostaje nieprzytomna do końca walki, ale nie umiera z wykrwawienia. Wyjątkiem jest wybudzenie się po wyrzuceniu 20, opisane poniżej.

@@ -45,6 +45,7 @@ from DunnoRPG.serializers import (CharacterSerializer, ItemSerializer,
 
 from . import models
 from .city_discounts import CITY_SHOPS, parse_city_discounts
+from .city_shop_names import parse_city_shop_names
 from .forms import CharacterSkillsForm, AddEqItemForm, GMAddEffectForm, GMNotesForm
 from .services.initiative import current_initiative, initiative_order
 from .services.item_effects import apply_item_use_effects, fill_water
@@ -5429,12 +5430,14 @@ class CityView(ListView):
             context['cities'] = models.Cities.objects.order_by(Lower("city_name"))
         if not is_empty:
             discounts = parse_city_discounts(city.discount)
+            shop_names = parse_city_shop_names(city.shop_names)
             context['city_discount'] = discounts.get('all', 0)
             context['shop_labels'] = {}
             for shop in CITY_SHOPS:
+                label = shop_names.get(shop, shop)
                 percent = discounts.get(shop.casefold())
                 show_discount = percent is not None and (percent > 0 or context['city_discount'] > 0)
-                context['shop_labels'][shop] = f'{shop} [-{percent}%]' if show_discount else shop
+                context['shop_labels'][shop] = f'{label} [-{percent}%]' if show_discount else label
             items = sorted(city.items.split(';'))
             parsed_items = [parse_city_item_entry(entry) for entry in items]
             item_names = {name for name, _, _ in parsed_items if name}
