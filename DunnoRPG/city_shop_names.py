@@ -5,9 +5,12 @@ from django.core.exceptions import ValidationError
 from .city_discounts import CITY_SHOPS
 
 
+CITY_SHOP_NAME_KEYS = (*CITY_SHOPS, "Uzdrowiciel", "Naprawa")
+
+
 def parse_city_shop_names(value):
     names = {}
-    shops = {shop.casefold(): shop for shop in CITY_SHOPS}
+    shops = {shop.casefold(): shop for shop in CITY_SHOP_NAME_KEYS}
     for entry in re.split(r"[,;]", value or ""):
         if not entry.strip():
             continue

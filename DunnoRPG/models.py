@@ -3,8 +3,8 @@ import re
 from django.db import models, router, transaction
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from .city_discounts import CITY_SHOPS, validate_city_discounts
-from .city_shop_names import validate_city_shop_names
+from .city_discounts import validate_city_discounts
+from .city_shop_names import CITY_SHOP_NAME_KEYS, validate_city_shop_names
 from pygments.lexers import get_lexer_by_name
 from pygments.formatters.html import HtmlFormatter
 from pygments import highlight
@@ -485,8 +485,8 @@ class Cities(models.Model):
         default="", blank=True, verbose_name="Własne nazwy handlarzy",
         help_text=(
             "Np. Kowal:Broń,Płatnerz:Pancerze. Wpisy oddziel przecinkiem lub średnikiem. "
-            "Pominięte sklepy zachowują domyślne nazwy. Dostępne sklepy to "
-            f"{', '.join(CITY_SHOPS)}."
+            "Pominięte miejsca zachowują domyślne nazwy. Dostępne nazwy to "
+            f"{', '.join(CITY_SHOP_NAME_KEYS)}."
         ),
         validators=[validate_city_shop_names],
     )

@@ -44,8 +44,8 @@ from DunnoRPG.serializers import (CharacterSerializer, ItemSerializer,
                                   SkillsDecsSerializer, SkillsSerializer)
 
 from . import models
-from .city_discounts import CITY_SHOPS, parse_city_discounts
-from .city_shop_names import parse_city_shop_names
+from .city_discounts import parse_city_discounts
+from .city_shop_names import CITY_SHOP_NAME_KEYS, parse_city_shop_names
 from .forms import CharacterSkillsForm, AddEqItemForm, GMAddEffectForm, GMNotesForm
 from .services.initiative import current_initiative, initiative_order
 from .services.item_effects import apply_item_use_effects, fill_water
@@ -5433,7 +5433,7 @@ class CityView(ListView):
             shop_names = parse_city_shop_names(city.shop_names)
             context['city_discount'] = discounts.get('all', 0)
             context['shop_labels'] = {}
-            for shop in CITY_SHOPS:
+            for shop in CITY_SHOP_NAME_KEYS:
                 label = shop_names.get(shop, shop)
                 percent = discounts.get(shop.casefold())
                 show_discount = percent is not None and (percent > 0 or context['city_discount'] > 0)
