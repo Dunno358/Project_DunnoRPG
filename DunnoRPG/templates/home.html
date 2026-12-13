@@ -125,15 +125,12 @@
             <dl>
               {% if user.is_superuser %}
                 <dt>Właściciel:</dt>
-                  <dd>{{ character.owner }}</dd>
-                <dt>Postać:</dt>
-                  <dd>{{ character.name }}</dd>
-              {% else %}
-              <dt>Postać:</dt>
-                <dd>{{ character.name }}</dd>
-              <dt>Race:</dt>
-                <dd>{{ character.race }}</dd>
+                <dd>{{ character.owner }}</dd>
               {% endif %}
+              <dt>Klasa:</dt>
+              <dd>{{ character.chosen_class|default:"Brak klasy" }} ({{ character.race }})</dd>
+              <dt>Postać:</dt>
+              <dd>{{ character.name }}</dd>
             </dl>
               <div name='char_card_btns'>
                 <a onclick="charCopyConfirmation('{{ character.name|escapejs }}', {{ character.id }}, '{{ copy_default_names|dict_get:character.id|escapejs }}')" class="btn btn-sm btn-dark m-1" style="border-color: #8b5cf6; color: #c4b5fd;">Kopiuj</a>
