@@ -493,3 +493,6 @@ class Cities(models.Model):
     healer = models.BooleanField(default=True, verbose_name="Uzdrowiciel")
     repair = models.BooleanField(default=True, verbose_name="Naprawa")
     visiting = models.BooleanField(default=False)
+
+    def __str__(self):
+        return self.city_name
