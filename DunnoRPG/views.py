@@ -4949,7 +4949,16 @@ class InfoChapterBook(InfoBook):
     template_name = 'info-chapter-book.html'
     page_template_name = 'dunnorpg/chapter_book_page.html'
     alphabetical_contents = False
+    searchable_contents = False
     superuser_chapters = ()
+
+    @staticmethod
+    def chapter_nodes(heading):
+        yield heading
+        for node in heading.next_siblings:
+            if node.name == 'h2':
+                break
+            yield node
 
     @staticmethod
     def add_mobile_table_labels(chapter):
@@ -5001,13 +5010,18 @@ class InfoChapterBook(InfoBook):
             headings = [heading for heading in headings if heading['id'] not in self.superuser_chapters]
 
         if contents:
-            entries = [
-                {
+            context['searchable_contents'] = self.searchable_contents
+            entries = []
+            for heading in headings:
+                entry = {
                     'url': reverse(f'{self.url_name}_chapter', kwargs={'chapter': heading['id']}),
                     'title': heading.get_text(),
                 }
-                for heading in headings
-            ]
+                if self.searchable_contents:
+                    entry['search_text'] = ' '.join(
+                        node.get_text(' ', strip=True) for node in self.chapter_nodes(heading) if node.name
+                    )
+                entries.append(entry)
             if self.alphabetical_contents:
                 alphabet = 'aąbcćdeęfghijklłmnńoópqrsśtuvwxyzźż'
                 sort_weights = str.maketrans({
@@ -5022,12 +5036,7 @@ class InfoChapterBook(InfoBook):
             heading = next((heading for heading in headings if heading['id'] == chapter), None)
             if heading is None:
                 raise Http404
-            chapter_nodes = [str(heading)]
-            for node in heading.next_siblings:
-                if node.name == 'h2':
-                    break
-                chapter_nodes.append(str(node))
-            chapter_content = BeautifulSoup(''.join(chapter_nodes), 'html.parser')
+            chapter_content = BeautifulSoup(''.join(map(str, self.chapter_nodes(heading))), 'html.parser')
             self.add_mobile_table_labels(chapter_content)
             context['chapter_title'] = heading.get_text()
             context['book_document_title'] = f"{context['chapter_title']} | {context['book_document_title']}"
@@ -5040,6 +5049,7 @@ class InfoMechanics(InfoChapterBook):
     url_name = 'info_mechanics'
     pagination_label = 'Nawigacja księgi mechanik'
     alphabetical_contents = True
+    searchable_contents = True
 
 
 class InfoApplication(InfoChapterBook):

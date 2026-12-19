@@ -281,6 +281,39 @@ document.addEventListener("DOMContentLoaded", () => {
     if (book) {
         let swipeStart = null;
         let pageRequest = null;
+        let bookQuery = "";
+
+        function normalizeSearch(text) {
+            return text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+                .replace(/ł/g, "l").replace(/\s+/g, " ").trim();
+        }
+
+        function setupBookSearch() {
+            const input = book.querySelector("#book-search");
+            if (!input) return;
+
+            const status = book.querySelector("[data-book-results]");
+            const chapters = Array.from(book.querySelectorAll("[data-search-text]"), item => ({
+                item, text: normalizeSearch(item.dataset.searchText)
+            }));
+
+            function filterContents() {
+                bookQuery = input.value;
+                const query = normalizeSearch(bookQuery);
+                let matches = 0;
+                for (const {item, text} of chapters) {
+                    item.hidden = !text.includes(query);
+                    if (!item.hidden) matches++;
+                }
+                status.textContent = !query ? "" : matches ? `Znalezione rozdziały: ${matches}` : "Nie znaleziono rozdziałów.";
+            }
+
+            input.value = bookQuery || input.value;
+            input.addEventListener("input", filterContents);
+            filterContents();
+        }
+
+        setupBookSearch();
 
         async function openBookPage(url, {fromHistory = false, focusPage = false} = {}) {
             pageRequest?.abort();
@@ -307,6 +340,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     window.history.pushState(null, "", url);
                 }
                 book.replaceChildren(page);
+                setupBookSearch();
                 if (page.hasAttribute("data-book-title")) {
                     document.title = page.dataset.bookTitle;
                 }

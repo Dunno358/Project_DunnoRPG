@@ -20,9 +20,17 @@
         {% else %}
             <nav aria-labelledby="book-contents">
                 <h2 id="book-contents">Spis treści</h2>
+                {% if searchable_contents %}
+                    <label for="book-search">Szukaj w księdze mechanik</label>
+                    <input id="book-search" type="search" class="form-control mb-3"
+                           placeholder="Np. atak z zaskoczenia" autocomplete="off">
+                    <p role="status" data-book-results></p>
+                {% endif %}
                 <ul>
                     {% for entry in contents_entries %}
-                        <li><a href="{{ entry.url }}" data-book-link>{{ entry.title }}</a></li>
+                        <li{% if searchable_contents %} data-search-text="{{ entry.search_text }}"{% endif %}>
+                            <a href="{{ entry.url }}" data-book-link>{{ entry.title }}</a>
+                        </li>
                     {% endfor %}
                 </ul>
             </nav>
