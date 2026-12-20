@@ -5,13 +5,55 @@
 {% block content %}
 {% include 'top_bar.html' %}
 
-<div id='iframe-card' class="container position-fixed m-0 p-0 pb-3 mt-0 d-none"
-    style="top: 5%; left: 0%; z-index: 2000; width: 100%; height: 90vh;">
-    <div class="row h-100">
-        <div class="col-12 h-100">
-            <button class='btn btn-dark btn-outline-danger w-100' onclick="hideImagePreview()">X Zamknij podgląd zdjęcia X</button>
-            <iframe src="" class="border border-warning w-100 h-100 bg-dark" id="image-iframe" allow="autoplay"></iframe>
+<style>
+    #iframe-card { height: 90vh; }
+
+    #open-image-tab {
+        display: grid;
+        place-items: center;
+        flex: 0 0 2.375rem;
+        height: 2.375rem;
+        padding: 0;
+    }
+
+    #image-preview-content { flex: 0 0 100%; }
+
+    #image-preview-content > img,
+    #image-preview-content > iframe {
+        display: block;
+        width: 100%;
+        height: 100%;
+        border: 0;
+        object-fit: contain;
+        object-position: center;
+    }
+
+    @media (max-width: 767.98px), (pointer: coarse) {
+        #iframe-card {
+            max-width: none;
+            height: 90dvh;
+        }
+        #image-preview-content {
+            flex: 1;
+            min-height: 0;
+        }
+    }
+</style>
+
+<div id="iframe-card" class="container position-fixed m-0 p-0 pb-3 d-none"
+     style="top: 5%; left: 0; z-index: 2000; width: 100%;">
+    <div class="d-flex flex-column h-100">
+        <div class="d-flex flex-shrink-0 bg-dark">
+            <button type="button" class="btn btn-dark btn-outline-danger flex-grow-1" onclick="hideImagePreview()">Zamknij podgląd</button>
+            <a id="open-image-tab" class="btn btn-outline-warning d-none" target="_blank" rel="noopener noreferrer"
+               aria-label="Otwórz zdjęcie w nowej karcie" title="Otwórz zdjęcie w nowej karcie">
+                <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor"
+                     stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M4 16 16 4M5 4h11v11"/>
+                </svg>
+            </a>
         </div>
+        <div id="image-preview-content" class="border border-warning bg-dark"></div>
     </div>
 </div>
 
@@ -38,19 +80,43 @@
 
 <script>
     function showImagePreview(previewUrl) {
-        const iframe = document.getElementById("image-iframe")
-        const iframeCard = document.getElementById("iframe-card")
+        const content = document.getElementById("image-preview-content")
+        const openTab = document.getElementById("open-image-tab")
+        const mobile = window.matchMedia("(max-width: 767.98px), (pointer: coarse)").matches
+        document.getElementById("iframe-card").classList.remove("d-none")
+        openTab.classList.toggle("d-none", !mobile)
+        openTab.href = previewUrl
 
-        iframe.src = previewUrl
-        iframeCard.classList.remove("d-none")
+        function showViewer() {
+            const iframe = document.createElement("iframe")
+            iframe.id = "image-iframe"
+            iframe.title = "Podgląd zdjęcia"
+            iframe.allow = "autoplay"
+            iframe.src = previewUrl
+            content.replaceChildren(iframe)
+        }
+
+        if (!mobile) {
+            showViewer()
+            return
+        }
+
+        const image = new Image()
+        image.alt = "Podgląd zdjęcia"
+        image.onerror = () => {
+            // A delayed error from an earlier photo must not replace the current one.
+            if (image.parentNode === content) showViewer()
+        }
+        content.replaceChildren(image)
+        const url = new URL(previewUrl, window.location.href)
+        url.searchParams.set("format", "image")
+        image.src = url.href
     }
 
     function hideImagePreview() {
-        const iframe = document.getElementById("image-iframe")
-        const iframeCard = document.getElementById("iframe-card")
-
-        iframe.src = ""
-        iframeCard.classList.add("d-none")
+        document.getElementById("iframe-card").classList.add("d-none")
+        document.getElementById("image-preview-content").replaceChildren()
+        document.getElementById("open-image-tab").removeAttribute("href")
     }
 
     function getCookie(name) {

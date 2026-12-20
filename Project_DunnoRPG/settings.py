@@ -144,7 +144,9 @@ STATIC_ROOT = "/home/Dunno358/Project_DunnoRPG/DunnoRPG/static"
 #STATIC_ROOT = os.path.join(BASE_DIR, 'static/') 
 STATICFILES_FINDERS =( 'django.contrib.staticfiles.finders.FileSystemFinder',  'django.contrib.staticfiles.finders.AppDirectoriesFinder',    'compressor.finders.CompressorFinder',
 ) 
-COMPRESS_PRECOMPILERS = (    
+# Cache compiled CSS even when DEBUG is enabled during a game.
+COMPRESS_ENABLED = True
+COMPRESS_PRECOMPILERS = (
     ('text/x-scss', 'django_libsass.SassCompiler'),
 )
 

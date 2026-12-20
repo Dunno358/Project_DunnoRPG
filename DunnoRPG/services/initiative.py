@@ -3,7 +3,7 @@ import re
 from django.db.models import Count
 
 from .. import models
-from .character_effects import effect_stat_modifier
+from .character_effects import effect_stat_modifiers
 
 
 def perception_modifiers(characters):
@@ -11,7 +11,7 @@ def perception_modifiers(characters):
     names = {character.name for character in characters}
     if not names:
         return {}
-    modifiers = {character.pk: effect_stat_modifier(character, 'SPO') for character in characters}
+    modifiers = effect_stat_modifiers(characters, 'SPO')
     by_identity = {(character.owner, character.name): character.pk for character in characters}
     for modifier in models.Mods.objects.filter(character__in=names, field__iexact='SPO'):
         pk = by_identity.get((modifier.owner, modifier.character))

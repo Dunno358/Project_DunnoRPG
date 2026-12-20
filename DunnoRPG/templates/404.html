@@ -1,11 +1,9 @@
 {% load static %}
-{% load compress %}
+{% load filters %}
 <!DOCTYPE html>
 <html lang='pl'>
     <head>
-        {% compress css %}
-        <link type="text/x-scss" href="{% static 'DunnoRPG/style.scss' %}"     rel="stylesheet" media="screen">
-        {% endcompress %}
+        {% game_stylesheet %}
 
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">

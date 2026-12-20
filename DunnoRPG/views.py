@@ -18,8 +18,11 @@ from django.views.generic import FormView, ListView, TemplateView
 from django.views.generic.detail import DetailView
 from django.views.generic.edit import CreateView
 from django.views.decorators.cache import never_cache
+from django.views.decorators.gzip import gzip_page
 from django.views.decorators.http import require_POST
 from django.utils.decorators import method_decorator
+from concurrent.futures import Future
+from threading import Lock
 from decimal import Decimal, InvalidOperation, ROUND_FLOOR, ROUND_HALF_UP
 from rest_framework import generics, status
 from rest_framework.decorators import api_view
@@ -34,7 +37,7 @@ import math
 import random
 import re
 from unicodedata import normalize
-from urllib.parse import urlencode
+from urllib.parse import parse_qs, urlencode, urlsplit
 from pathlib import Path
 
 from bs4 import BeautifulSoup
@@ -53,7 +56,8 @@ from .services.attack_criticals import resolve_critical
 from .services.armor import armor_by_durability
 from .services.character_effects import (
     READ_BOOKS_EFFECT, active_effects, add_active_effect, adrenaline_percent, apply_body_hit_injury,
-    advantage_dice, balance_roll_valid, disadvantage_dice, dodge_disabled, effect_stat_modifier, injured_hands, round_effects,
+    advantage_dice, balance_roll_valid, disadvantage_dice, dodge_disabled, effect_stat_modifier, effect_stat_modifiers,
+    injured_hands, round_effects,
 )
 
 BOOK_TYPE = 'książka'
@@ -73,11 +77,15 @@ def current_reading_book(inventory):
     return inventory.filter(book_trade_locked=True, amount__gt=0).order_by('pk').values_list('name', flat=True).first()
 
 
-def skills_available_in_editor(class_name):
+def editor_skill_restrictions(class_name):
     restrictions = Q(restrictions__icontains='all') | Q(restrictions__icontains='Uniwersalne')
     if class_name:
         restrictions |= Q(restrictions__icontains=class_name)
-    return models.Skills_Decs.objects.filter(restrictions)
+    return restrictions
+
+
+def skills_available_in_editor(class_name):
+    return models.Skills_Decs.objects.filter(editor_skill_restrictions(class_name))
 
 
 def magical_classes(class_names):
@@ -4459,6 +4467,7 @@ class RacesView(ListView):
         context = super().get_context_data(**kwargs)
         return context
 
+@method_decorator(gzip_page, name='dispatch')
 class ImagesView(ListView):
     model = models.Images
     template_name = 'images.html'
@@ -4470,8 +4479,8 @@ class ImagesView(ListView):
         return [self.template_name]
 
     def get_queryset(self):
-        images = super().get_queryset().order_by('chapter', 'name')
-        images = images.filter(chapter=get_current_chapter())
+        self.chapter = get_current_chapter()
+        images = super().get_queryset().filter(chapter=self.chapter).defer('link').order_by('name')
         search_value = self.request.GET.get('search-input')
         if search_value:
             images = images.filter(name__icontains=search_value)
@@ -4480,9 +4489,24 @@ class ImagesView(ListView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context['search_value'] = self.request.GET.get('search-input', '')
-        context['current_chapter'] = get_current_chapter()
+        context['current_chapter'] = self.chapter
         return context
 
+def drive_file_id(link):
+    try:
+        url = urlsplit(link or '')
+    except ValueError:
+        return None
+    if url.hostname not in {'drive.google.com', 'docs.google.com'}:
+        return None
+    match = re.search(r'/file/d/([\w-]+)(?:/|$)', url.path, re.ASCII)
+    file_id = match[1] if match else parse_qs(url.query).get('id', [''])[0]
+    if re.fullmatch(r'[\w-]+', file_id, re.ASCII):
+        return file_id
+    return None
+
+
+@never_cache
 def image_preview(request, id):
     image = models.Images.objects.filter(id=id).first()
     if not image:
@@ -4491,6 +4515,11 @@ def image_preview(request, id):
     if not image.visible and not request.user.is_superuser:
         return render_404(request)
 
+    file_id = drive_file_id(image.link)
+    if file_id:
+        if request.GET.get('format') == 'image':
+            return HttpResponseRedirect(f'https://drive.google.com/thumbnail?id={file_id}&sz=w1920')
+        return HttpResponseRedirect(f'https://drive.google.com/file/d/{file_id}/preview')
     return render(request, 'image-preview.html', {'image': image})
 
 @require_POST
@@ -5162,12 +5191,13 @@ def get_city_item_shop(item):
     return "Kowal"
 
 
-def get_city_unit_price(item, available_amount, durability_percent, *, allfree=False, discount=""):
+def get_city_unit_price(item, available_amount, durability_percent, *, allfree=False, discount="", discounts=None):
     if allfree:
         return 0.0
     base_price = float(f"{item.price * get_city_price_multiplier(available_amount, durability_percent):.1f}")
     unit_price = Decimal(f"{base_price * durability_percent:.1f}")
-    discounts = parse_city_discounts(discount)
+    if discounts is None:
+        discounts = parse_city_discounts(discount)
     discount_percent = discounts.get(get_city_item_shop(item).casefold(), discounts.get("all", 0))
     return float((unit_price * (100 - discount_percent) / 100).quantize(Decimal('0.1'), rounding=ROUND_HALF_UP))
 
@@ -5350,8 +5380,6 @@ class CityShopItem(str):
         if obj.item_category in CITY_TAVERN_BUY_CATEGORIES and obj.use_info:
             skill = f"{obj.use_info.rstrip('. ')}. {skill}" if skill else obj.use_info
         obj.skill_text = skill
-        obj.skill_preview_limit = 100
-        obj.visible_skill = skill[:100] + "..." if len(skill) > 100 else skill
         return obj
 
     def __hash__(self):
@@ -5362,9 +5390,20 @@ class CityShopItem(str):
             return self.sale_index == other.sale_index
         return str.__eq__(self, other)
 
-def set_city_book_reading_warnings(books, characters):
+def city_skill_ids(items, books):
+    if not any('|||' in item.skill_text for item in items) and not any(
+        (book.book_category or '').strip().casefold() == ADVANCED_BOOK_CATEGORY for book in books
+    ):
+        return {}
+    ids = {}
+    for pk, name in models.Skills_Decs.objects.order_by('pk').values_list('pk', 'name'):
+        ids.setdefault(name.casefold(), pk)
+    return ids
+
+
+def city_book_reading_warnings(books, characters, skill_ids):
     if not books or not characters:
-        return
+        return {}
 
     book_targets = [
         (book, (book.book_category or '').strip().casefold(), book_skill_targets(book.book_skills))
@@ -5378,17 +5417,16 @@ def set_city_book_reading_warnings(books, characters):
     advanced_skill_names = {
         key for _, category, targets in book_targets if category == ADVANCED_BOOK_CATEGORY for key in targets
     }
-    skill_ids = {}
-    if advanced_skill_names:
-        for skill_id, name in models.Skills_Decs.objects.order_by('pk').values_list('pk', 'name'):
-            if name.casefold() in advanced_skill_names:
-                skill_ids.setdefault(name.casefold(), skill_id)
-    available_by_class = {
-        class_name: set(skills_available_in_editor(class_name).filter(
-            pk__in=skill_ids.values(),
-        ).values_list('pk', flat=True))
-        for class_name in class_names
-    }
+    advanced_ids = [skill_ids[key] for key in advanced_skill_names if key in skill_ids]
+    available_by_class = {name: set() for name in class_names}
+    if advanced_ids:
+        # Evaluate the same database lookups as the editor, one column per class.
+        restrictions = [editor_skill_restrictions(name) for name in available_by_class]
+        skills = models.Skills_Decs.objects.filter(pk__in=advanced_ids).values_list('pk', *restrictions)
+        for pk, *allowed in skills:
+            for available, has_access in zip(available_by_class.values(), allowed):
+                if has_access:
+                    available.add(pk)
 
     higher_skill_names = {key for _, _, targets in book_targets for key, (_, level) in targets.items() if level > 1}
     levels_by_character = {(character.owner, character.name): {} for character in characters}
@@ -5402,6 +5440,7 @@ def set_city_book_reading_warnings(books, characters):
             if levels is not None and skill_name.casefold() in higher_skill_names:
                 levels.setdefault(skill_name.casefold(), level or 0)
 
+    by_book = {}
     for book, category, targets in book_targets:
         required_ids = {skill_ids[key] for key in targets if key in skill_ids}
         warnings = {}
@@ -5419,9 +5458,239 @@ def set_city_book_reading_warnings(books, characters):
                 if warning:
                     warnings[character.pk] = warning
                     break
-        book.reading_warnings = json.dumps(warnings, ensure_ascii=False) if warnings else ''
+        if warnings:
+            by_book[book] = json.dumps(warnings, ensure_ascii=False)
+    return by_book
 
 
+def city_repair_items(characters, equipped_items, equipped_descriptions):
+    by_identity = {(char.owner, char.name): char for char in characters}
+    inventory = list(models.Eq.objects.filter(character__in={char.name for char in characters}).only(
+        'owner', 'character', 'name', 'durability', 'amount',
+    ))
+    descriptions = equipped_descriptions.copy()
+    missing = {item.name for item in inventory} - descriptions.keys()
+    descriptions.update({
+        item.name: item for item in models.Items.objects.filter(name__in=missing).only(
+            'name', 'maxDurability', 'type', 'price', 'rarity',
+        )
+    })
+    repairs = {}
+    for item in equipped_items + inventory:
+        char = by_identity.get((item.owner, item.character))
+        description = descriptions.get(item.name)
+        if char is None or description is None:
+            continue
+        base_cost = get_city_repair_base_price(description, item)
+        if base_cost is None:
+            continue
+        cost = get_city_healing_price(base_cost, char.CHAR + int(char.city_char_mod))
+        inventory_item = isinstance(item, models.Eq)
+        repairs.setdefault(char.pk, []).append({
+            'id': item.pk,
+            'source': 'eq' if inventory_item else 'char',
+            'name': item.name,
+            'rarity': description.rarity,
+            'amount': item.amount if inventory_item else 1,
+            'percent': floatformat(max(0, item.durability) / description.maxDurability * 100, '0'),
+            'cost': str(cost).removesuffix('.0'),
+        })
+    return repairs
+
+
+_catalogue_lock = Lock()
+_loading_catalogues = {}
+
+
+def city_catalogue(city):
+    # Only join reads that are still in flight. The next visit checks the database
+    # again, even if a GM edited an item without changing the city's stock.
+    key = (city.pk, city.items, city.discount, city.allfree, city.shop_names)
+    with _catalogue_lock:
+        pending = _loading_catalogues.get(key)
+        if pending is None:
+            _loading_catalogues[key] = future = Future()
+    if pending is not None:
+        return pending.result()
+    try:
+        catalogue = build_city_catalogue(city)
+        future.set_result(catalogue)
+        return catalogue
+    except BaseException as error:
+        future.set_exception(error)
+        raise
+    finally:
+        with _catalogue_lock:
+            del _loading_catalogues[key]
+
+
+def build_city_catalogue(city):
+    context = {}
+    discounts = parse_city_discounts(city.discount)
+    shop_names = parse_city_shop_names(city.shop_names)
+    context['city_discount'] = discounts.get('all', 0)
+    context['shop_labels'] = {}
+    for shop in CITY_SHOP_NAME_KEYS:
+        label = shop_names.get(shop, shop)
+        percent = discounts.get(shop.casefold())
+        show_discount = percent is not None and (percent > 0 or context['city_discount'] > 0)
+        context['shop_labels'][shop] = f'{label} [-{percent}%]' if show_discount else label
+    items = sorted(city.items.split(';'))
+    parsed_items = [parse_city_item_entry(entry) for entry in items]
+    item_names = {name for name, _, _ in parsed_items if name}
+    item_descriptions = {}
+    for item_description in models.Items.objects.filter(name__in=item_names).only(
+        'name', 'type', 'category', 'dualHanded', 'ammo_type', 'AP', 'rarity', 'extra_capacity',
+        'armor_weight', 'weight', 'range', 'skill', 'use_info', 'use_amount', 'block', 'dmgModifier',
+        'dmgDice', 'price', 'found', 'armor', 'grantedSkills',
+    ):
+        item_descriptions.setdefault(item_description.name, item_description)
+    singles = {}
+    twohands = {}
+
+    all_armor = []
+    ranged_weaponry = []
+    gunpowder_weaponry = []
+    musical_weaponry = []
+    potions = []
+    books = []
+    trophies = []
+    other = []
+    medicines = []
+    animals = []
+    bags = []
+    tavern = []
+    amounts = {}
+    durability_percents = {}
+    city_prices = {}
+    city_armors = {}
+    city_categories = {}
+    tavern_buy_items = []
+    armor_shop_categories = ["armor", "cloth", "armor_elegant"]
+
+    found_item_ids = []
+    for sale_index, (item_name, durability, amount) in enumerate(parsed_items):
+        item = item_descriptions.get(item_name)
+
+        if item is None:
+            continue
+        item_category = (item.category or "").strip().lower()
+        if amount == 0 and item_category != "tawerna":
+            continue
+
+        durability = 100 if durability is None else min(durability, 100)
+
+        if not item.found:
+            found_item_ids.append(item.id)
+
+        shop_item = CityShopItem(item, durability, sale_index)
+
+        amounts[shop_item] = amount
+        durability_percent = durability / 100
+        durability_percents[shop_item] = f"{durability:.0f}%"
+        shop_item.unit_price = f"{get_city_unit_price(item, amount, durability_percent, allfree=city.allfree, discounts=discounts):.1f}"
+        shop_item.available_amount = amount
+        city_prices[shop_item] = shop_item.unit_price
+        city_armors[shop_item] = math.ceil(item.armor * durability_percent) if item.armor else item.armor
+        city_categories[shop_item] = item_category
+        if (item.type or '').strip().casefold() == BOOK_TYPE:
+            shop_item.book_category = item.category
+            shop_item.book_skills = parse_item_granted_skills(item.grantedSkills)
+            books.append(shop_item)
+        elif item_category == "trash":
+            other.append(shop_item)
+        elif item_category == "lek":
+            medicines.append(shop_item)
+        elif item_category == "eliksir":
+            potions.append(shop_item)
+        elif item_category in CITY_TAVERN_BUY_CATEGORIES:
+            tavern_buy_items.append(shop_item)
+        elif item_category == "tawerna":
+            tavern.append(shop_item)
+        elif item_category.startswith("trophy_"):
+            trophies.append(shop_item)
+        elif item_category == "animal" or item_category.startswith("animal_") or (item.type or "").strip().lower() in {"animal", "mount armor"}:
+            animals.append(shop_item)
+        elif item_category in {"weapon_music", "item_music"}:
+            musical_weaponry.append(shop_item)
+        elif is_city_range_shop_item(item_category):
+            ranged_weaponry.append(shop_item)
+        elif is_city_gunpowder_shop_item(item_category):
+            gunpowder_weaponry.append(shop_item)
+        elif item_category in armor_shop_categories:
+            all_armor.append(shop_item)
+        elif item_category == "bag":
+            bags.append(shop_item)
+        elif item.type == 'Other' or shop_item.is_city_accessory:
+            other.append(shop_item)
+        elif item.type not in {'Amulet', 'Helmet', 'Torso', 'Gloves', 'Boots'}:
+            weapons = twohands if item.dualHanded else singles
+            weapons.setdefault(item.type, []).append(shop_item)
+
+    if found_item_ids:
+        models.Items.objects.filter(id__in=found_item_ids, found=False).update(found=True)
+
+    weaponry_singlehand = [item for group in singles.values() for item in group]
+    weaponry_twohand = [item for group in twohands.values() for item in group]
+    all_armor.sort(key=lambda item: (item.armor_weight_rank, item))
+    armor = [item_name for item_name in all_armor if city_categories.get(item_name) == "armor"]
+    cloth = [item_name for item_name in all_armor if city_categories.get(item_name) == "cloth"]
+    tailor_items = cloth + bags
+    armor_elegant = [item_name for item_name in all_armor if city_categories.get(item_name) == "armor_elegant"]
+
+    # Only the shop catalogue is shared. Book warnings depend on the buyer.
+    shops = {
+        'shop_labels': context['shop_labels'],
+        'city_skill_ids': city_skill_ids(amounts, books),
+    }
+    shops['weaponry_singlehand'] = weaponry_singlehand
+    shops['weaponry_twohand'] = weaponry_twohand
+    shops['smith_weapon_type_groups'] = get_city_nested_weapon_groups(weaponry_singlehand + weaponry_twohand)
+    shops['ranged_weapon_type_groups'] = get_city_nested_weapon_groups(ranged_weaponry)
+    shops['ranged_weaponry'] = ranged_weaponry
+    shops['gunpowder_weaponry'] = gunpowder_weaponry
+    shops['gunpowder_weapon_groups'] = get_city_weapon_groups(gunpowder_weaponry)
+    shops['musical_weaponry'] = musical_weaponry
+    shops['armor'] = armor
+    shops['tailor_items'] = tailor_items
+    shops['armor_groups'] = get_city_armor_groups(armor, city_categories)
+    shops['tailor_groups'] = get_city_armor_groups(tailor_items, city_categories)
+    shops['armor_elegant'] = armor_elegant
+    shops['potions'] = potions
+    shops['trophies'] = trophies
+    shops['animals'] = animals
+    shops['animal_groups'] = get_city_animal_groups(animals, city_categories)
+    shops['tavern'] = tavern
+    shops['tavern_groups'] = [
+        ("Pokoje", [item for item in tavern if item.item_type == "Pokój"]),
+        ("Posiłki", [item for item in tavern if item.item_type != "Pokój"]),
+    ]
+    shops['tavern_buy_items'] = tavern_buy_items
+    shops['other'] = other + medicines
+    shops['merchant_groups'] = [
+        ("Akcesoria", [item for item in other if item.is_city_accessory]),
+        ("Amulety", [item for item in other if (item.item_type or "").strip().lower() == "amulet"]),
+        ("Medykamenty", medicines),
+        ("Pozostałe", [item for item in other if not item.is_city_merchant_equipment]),
+    ]
+    shops['amounts'] = amounts
+    shops['durability_percents'] = durability_percents
+    shops['city_prices'] = city_prices
+    shops['city_armors'] = city_armors
+    shops['city_categories'] = city_categories
+    context['shops'] = shops
+    context['shop_version'] = (
+        city.pk, shops['shop_labels'], shops['city_skill_ids'],
+        tuple(
+            (str(item), vars(item).copy(), city_armors[item])
+            for item in amounts if not hasattr(item, 'book_skills')
+        ),
+    )
+    context['books'] = books
+    return context
+
+
+@method_decorator(gzip_page, name='dispatch')
 class CityView(ListView):
     model = models.Cities
     template_name = 'city.html'
@@ -5437,214 +5706,19 @@ class CityView(ListView):
         context['is_empty'] = is_empty
         context['city'] = city
         if self.request.user.is_superuser:
-            context['cities'] = models.Cities.objects.order_by(Lower("city_name"))
+            context['cities'] = models.Cities.objects.only('city_name').order_by(Lower("city_name"))
         if not is_empty:
-            discounts = parse_city_discounts(city.discount)
-            shop_names = parse_city_shop_names(city.shop_names)
-            context['city_discount'] = discounts.get('all', 0)
-            context['shop_labels'] = {}
-            for shop in CITY_SHOP_NAME_KEYS:
-                label = shop_names.get(shop, shop)
-                percent = discounts.get(shop.casefold())
-                show_discount = percent is not None and (percent > 0 or context['city_discount'] > 0)
-                context['shop_labels'][shop] = f'{label} [-{percent}%]' if show_discount else label
-            items = sorted(city.items.split(';'))
-            parsed_items = [parse_city_item_entry(entry) for entry in items]
-            item_names = {name for name, _, _ in parsed_items if name}
-            item_descriptions = {}
-            for item_description in models.Items.objects.filter(name__in=item_names):
-                item_descriptions.setdefault(item_description.name, item_description)
-            armor_types = ['Helmet','Torso','Gloves','Boots']
-            helmets = []
-            torsos = []
-            gloves = []
-            boots = []
-            singles = {}
-            twohands = {}
-            
-            armor=[]
-            all_armor = []
-            cloth = []
-            armor_elegant = []
-            amulets=[]
-            weaponry_singlehand=[]
-            weaponry_twohand=[]
-            ranged_weaponry = []
-            gunpowder_weaponry = []
-            musical_weaponry = []
-            potions = []
-            books = []
-            trophies = []
-            other = []
-            medicines = []
-            animals = []
-            bags = []
-            tavern = []
-            amounts = {}
-            durabilities = {}
-            durability_percents = {}
-            city_prices = {}
-            city_armors = {}
-            armor_weight_orders = {}
-            city_categories = {}
-            tavern_buy_items = []
-            armor_shop_categories = ["armor", "cloth", "armor_elegant"]
-            
-            found_item_ids = []
-            for sale_index, (item_name, durability, amount) in enumerate(parsed_items):
-                item = item_descriptions.get(item_name)
-
-                if item != None:
-                    item_category = (item.category or "").strip().lower()
-                    if int(amount) == 0 and item_category != "tawerna":
-                        continue
-
-                    if durability is None:
-                        durability = 100
-                    durability = min(durability, 100)
-
-                    item_durability = get_durability_from_percent(durability, item.maxDurability)
-                    item_durability = clamp_item_durability(item, item_durability)
-
-                    if not item.found:
-                        found_item_ids.append(item.id)
-
-                    shop_item = CityShopItem(item, durability, sale_index)
-
-                    amounts[shop_item] = amount
-                    durabilities[shop_item] = item_durability
-                    durability_percent = durability / 100
-                    durability_percents[shop_item] = f"{durability:.0f}%"
-                    shop_item.unit_price = f"{get_city_unit_price(item, amount, durability_percent, allfree=city.allfree, discount=city.discount):.1f}"
-                    shop_item.available_amount = amount
-                    city_prices[shop_item] = shop_item.unit_price
-                    city_armors[shop_item] = math.ceil(item.armor * durability_percent) if item.armor else item.armor
-                    armor_weight_orders[shop_item] = get_city_armor_weight_order(item)
-                    city_categories[shop_item] = item_category
-                    if (item.type or '').strip().casefold() == BOOK_TYPE:
-                        shop_item.book_category = item.category
-                        shop_item.book_skills = parse_item_granted_skills(item.grantedSkills)
-                        books.append(shop_item)
-                    elif item_category == "trash":
-                        other.append(shop_item)
-                    elif item_category == "lek":
-                        medicines.append(shop_item)
-                    elif item_category == "eliksir":
-                        potions.append(shop_item)
-                    elif item_category in CITY_TAVERN_BUY_CATEGORIES:
-                        tavern_buy_items.append(shop_item)
-                    elif item_category == "tawerna":
-                        tavern.append(shop_item)
-                    elif item_category.startswith("trophy_"):
-                        trophies.append(shop_item)
-                    elif item_category == "animal" or item_category.startswith("animal_") or (item.type or "").strip().lower() in {"animal", "mount armor"}:
-                        animals.append(shop_item)
-                    elif item_category in {"weapon_music", "item_music"}:
-                        musical_weaponry.append(shop_item)
-                    elif is_city_range_shop_item(item_category):
-                        ranged_weaponry.append(shop_item)
-                    elif is_city_gunpowder_shop_item(item_category):
-                        gunpowder_weaponry.append(shop_item)
-                    elif item_category in armor_shop_categories:
-                        all_armor.append(shop_item)
-                    elif item_category == "bag":
-                        bags.append(shop_item)
-                    elif item.type == 'Amulet':
-                        amulets.append(shop_item)
-                    elif item.type == 'Other' or shop_item.is_city_accessory:
-                        other.append(shop_item)
-                    else:
-                        if item.type in armor_types:
-                            if item.type=="Helmet":
-                                helmets.append(shop_item)
-                            elif item.type=="Torso":
-                                torsos.append(shop_item)
-                            elif item.type=="Gloves":
-                                gloves.append(shop_item)
-                            elif item.type=="Boots":
-                                boots.append(shop_item)
-                        else:
-                            if item.dualHanded:
-                                if item.type in twohands.keys():
-                                    twohands[item.type].append(shop_item)
-                                else:
-                                    twohands[item.type] = [shop_item]
-                            else:
-                                if item.type in singles.keys():
-                                    singles[item.type].append(shop_item)
-                                else:
-                                    singles[item.type] = [shop_item]
-
-            if found_item_ids:
-                models.Items.objects.filter(id__in=found_item_ids).update(found=True)
-            
-
-            for tw_items in twohands.values():
-                weaponry_twohand += tw_items
-            #weaponry_twohand.append(item.name)
-
-            for sn_items in singles.values():
-                weaponry_singlehand += sn_items
-            #weaponry_singlehand.append(item.name)
-
-            all_armor += helmets+torsos+gloves+boots
-            all_armor.sort(key=lambda item_name: (armor_weight_orders.get(item_name, ARMOR_WEIGHT_ORDER["all"]), item_name))
-            armor = [item_name for item_name in all_armor if city_categories.get(item_name) == "armor"]
-            cloth = [item_name for item_name in all_armor if city_categories.get(item_name) == "cloth"]
-            tailor_items = cloth + bags
-            armor_elegant = [item_name for item_name in all_armor if city_categories.get(item_name) == "armor_elegant"]
-
-            x5packets = []
-            x10packets = ["Strzała","Pocisk do broni prochowej"]
-
-            context['weaponry_singlehand'] = weaponry_singlehand
-            context['weaponry_twohand'] = weaponry_twohand
-            context['smith_weapon_type_groups'] = get_city_nested_weapon_groups(weaponry_singlehand + weaponry_twohand)
-            context['ranged_weapon_type_groups'] = get_city_nested_weapon_groups(ranged_weaponry)
-            context['ranged_weaponry'] = ranged_weaponry
-            context['gunpowder_weaponry'] = gunpowder_weaponry
-            context['ranged_weapon_groups'] = get_city_weapon_groups(ranged_weaponry)
-            context['gunpowder_weapon_groups'] = get_city_weapon_groups(gunpowder_weaponry)
-            context['musical_weaponry'] = musical_weaponry
-            context['armor'] = armor
-            context['cloth'] = cloth
-            context['tailor_items'] = tailor_items
-            context['armor_groups'] = get_city_armor_groups(armor, city_categories)
-            context['tailor_groups'] = get_city_armor_groups(tailor_items, city_categories)
-            context['armor_elegant'] = armor_elegant
-            context['amulets'] = amulets
-            context['potions'] = potions
-            context['books'] = books
-            context['trophies'] = trophies
-            context['animals'] = animals
-            context['animal_groups'] = get_city_animal_groups(animals, city_categories)
-            context['tavern'] = tavern
-            context['tavern_groups'] = [
-                ("Pokoje", [item for item in tavern if item.item_type == "Pokój"]),
-                ("Posiłki", [item for item in tavern if item.item_type != "Pokój"]),
-            ]
-            context['tavern_buy_items'] = tavern_buy_items
-            context['other'] = other + medicines
-            context['merchant_groups'] = [
-                ("Akcesoria", [item for item in other if item.is_city_accessory]),
-                ("Amulety", [item for item in other if (item.item_type or "").strip().lower() == "amulet"]),
-                ("Medykamenty", medicines),
-                ("Pozostałe", [item for item in other if not item.is_city_merchant_equipment]),
-            ]
-            context['x5packets'] = x5packets
-            context['x10packets'] = x10packets
-            context['amounts'] = amounts
-            context['durabilities'] = durabilities
-            context['durability_percents'] = durability_percents
-            context['city_prices'] = city_prices
-            context['city_armors'] = city_armors
-            context['city_categories'] = city_categories
-            characters_query = models.Character.objects.filter(hidden=False)
+            context.update(city_catalogue(city))
+            characters_query = models.Character.objects.filter(hidden=False).only(
+                'owner', 'name', 'chosen_class', 'CHAR', 'coins', 'HP', 'fullHP',
+            )
             if not self.request.user.is_superuser:
                 characters_query = characters_query.filter(owner=self.request.user)
             characters = list(characters_query)
             context['characters'] = characters
-            set_city_book_reading_warnings(books, characters)
+            context['book_warnings'] = city_book_reading_warnings(
+                context['books'], characters, context['shops']['city_skill_ids'],
+            )
             context['injured_characters'] = []
             for character in characters:
                 if character.fullHP is not None and character.HP < character.fullHP:
@@ -5652,11 +5726,13 @@ class CityView(ListView):
                     context['injured_characters'].append(character)
 
             character_names = [character.name for character in characters]
-            equipped_items = list(models.CharItems.objects.filter(character__in=character_names))
+            equipped_items = list(models.CharItems.objects.filter(character__in=character_names).only(
+                'owner', 'character', 'name', 'durability',
+            ))
             equipped_descriptions = {
                 item.name: item for item in models.Items.objects.filter(
                     name__in={equipped.name for equipped in equipped_items}
-                )
+                ).only('name', 'skillStats', 'maxDurability', 'type', 'price', 'rarity')
             }
             charisma_mods = {name: 0 for name in character_names}
             for mod in models.Mods.objects.filter(character__in=character_names, field="CHAR"):
@@ -5678,9 +5754,10 @@ class CityView(ListView):
                     name__in={character.chosen_class for character in characters}
                 )
             }
+            effect_mods = effect_stat_modifiers(characters, 'CHAR')
             for character in characters:
                 character.city_armor_weight_rank = class_armor_ranks.get(character.chosen_class, ARMOR_WEIGHT_ORDER["all"])
-                value = charisma_mods.get(character.name, 0) + effect_stat_modifier(character, "CHAR")
+                value = charisma_mods.get(character.name, 0) + effect_mods[character.pk]
                 character.city_char_mod = f"+{value}" if value >= 0 else str(value)
 
             healing_charisma = characters[0].CHAR + int(characters[0].city_char_mod) if characters else 0
@@ -5690,31 +5767,7 @@ class CityView(ListView):
                 )
 
             if city.repair:
-                items_by_character = {name: [] for name in character_names}
-                inventory_items = list(models.Eq.objects.filter(character__in=character_names))
-                repair_descriptions = dict(equipped_descriptions)
-                repair_descriptions.update({item.name: item for item in models.Items.objects.filter(
-                    name__in={item.name for item in inventory_items},
-                )})
-                characters_by_name = {character.name: character for character in characters}
-                for repair_item in equipped_items + inventory_items:
-                    character = characters_by_name[repair_item.character]
-                    description = repair_descriptions.get(repair_item.name)
-                    if description is None or repair_item.owner != character.owner:
-                        continue
-                    base_cost = get_city_repair_base_price(description, repair_item)
-                    if base_cost is None:
-                        continue
-                    repair_item.rarity = description.rarity
-                    repair_item.repair_source = 'eq' if isinstance(repair_item, models.Eq) else 'char'
-                    repair_item.repair_amount = repair_item.amount if repair_item.repair_source == 'eq' else 1
-                    repair_item.durability_percent = max(0, repair_item.durability) / description.maxDurability * 100
-                    repair_item.repair_cost = get_city_healing_price(
-                        base_cost, character.CHAR + int(character.city_char_mod),
-                    )
-                    items_by_character[repair_item.character].append(repair_item)
-                for character in characters:
-                    character.repair_items = items_by_character.get(character.name, [])
+                context['repair_items'] = city_repair_items(characters, equipped_items, equipped_descriptions)
 
 
         return context       

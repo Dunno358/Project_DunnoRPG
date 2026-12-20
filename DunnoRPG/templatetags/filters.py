@@ -1,4 +1,5 @@
 from django import template
+from django.template.loader import render_to_string
 from django.db import DatabaseError
 from django.templatetags.static import static
 from django.utils.safestring import mark_safe
@@ -16,6 +17,7 @@ from html import escape
 import math
 import json
 from pathlib import Path
+from threading import Lock
 import re
 import traceback
 
@@ -23,14 +25,22 @@ register = template.Library()
 
 CHAPTER_BACKGROUNDS = 'DunnoRPG/img/bg'
 CHAPTER_BACKGROUNDS_DIR = Path(__file__).resolve().parents[1] / 'static' / CHAPTER_BACKGROUNDS
+_stylesheet_lock = Lock()
 
 
 @register.simple_tag
-def chapter_background_url():
+def game_stylesheet():
+    # On a cold cache, simultaneous compilations can overwrite the same CSS file.
+    with _stylesheet_lock:
+        return render_to_string('dunnorpg/game_stylesheet.html')
+
+
+@register.simple_tag
+def chapter_background_url(chapter=None):
     from DunnoRPG.views import CHAPTER_NAME_ALIASES, get_current_chapter
 
     try:
-        chapter = get_current_chapter()
+        chapter = chapter or get_current_chapter()
         chapter = CHAPTER_NAME_ALIASES.get(chapter, chapter)
         background_name = f'{chapter}_background'.casefold()
         for asset in CHAPTER_BACKGROUNDS_DIR.iterdir():
@@ -665,6 +675,8 @@ def textWithDefinitionStandard(text):
     return mark_safe("".join(parts))
 
 def _text_with_definition_html(text):
+    if '||' not in text:
+        return escape(text)
     parts = []
     for chunk in re.split(r'(\s+)', str(text)):
         if not chunk or chunk.isspace():
@@ -686,7 +698,12 @@ def _text_with_definition_html(text):
     return "".join(parts)
 
 @register.filter
-def itemSkillWithLinks(text, max_length=None):
+def citySkillPreview(text, skill_ids):
+    return itemSkillWithLinks(text, max_length=100, skill_ids=skill_ids)
+
+
+@register.filter
+def itemSkillWithLinks(text, max_length=None, skill_ids=None):
     rendered = []
     raw_text = str(text or "")
     cursor = 0
@@ -695,11 +712,14 @@ def itemSkillWithLinks(text, max_length=None):
         rendered.append(_text_with_definition_html(raw_text[cursor:match.start()]))
 
         skill_name = match.group(1).strip()
-        skill = models.Skills_Decs.objects.filter(name__iexact=skill_name).first()
-        if skill:
+        if skill_ids is None:
+            skill_id = models.Skills_Decs.objects.filter(name__iexact=skill_name).values_list('pk', flat=True).first()
+        else:
+            skill_id = skill_ids.get(skill_name.casefold())
+        if skill_id is not None:
             rendered.append(
                 f'<span class="text-info text-decoration-underline" style="cursor:pointer;" '
-                f'onclick="showIframe(\'/dunnorpg/skills/{skill.id}\')">{escape(skill_name)}</span>'
+                f'onclick="showIframe(\'/dunnorpg/skills/{skill_id}\')">{escape(skill_name)}</span>'
             )
         else:
             rendered.append(escape(skill_name))
@@ -708,7 +728,7 @@ def itemSkillWithLinks(text, max_length=None):
 
     rendered.append(_text_with_definition_html(raw_text[cursor:]))
     html = "".join(rendered)
-    if max_length is not None:
+    if max_length is not None and len(html) > int(max_length):
         preview = Truncator(html).chars(int(max_length), truncate="", html=True)
         if preview != html:
             html = preview + "..."

@@ -1,5 +1,5 @@
 {% extends 'master.html' %}
-{% load filters static l10n %}
+{% load filters static l10n city_shops %}
 
 {% block content %}
 <style>
@@ -398,7 +398,7 @@
     </div>
 {% else %}
 
-
+    {% localize off %}
     <meta name="csrf-token" content="{{ csrf_token }}">
     <h1 class='c-gold text-center fst-italic mb-1' style='-webkit-text-stroke: 0.5px blue; font-size:300%;' id='city-name'>
         {% if user.is_superuser %}
@@ -441,12 +441,6 @@
             Odśwież
         </button>
         </div>
-    </div>
-    <div id="city-charisma-data" class="d-none">
-        {% for char in characters %}
-        <span id="{{ char.id }}-char">{{ char.CHAR|unlocalize }}</span>
-        <span id="{{ char.id }}-char-mod">{{ char.city_char_mod|unlocalize }}</span>
-        {% endfor %}
     </div>
     <div id="city-refresh-content">
     <div id='city-item-iframe-card' class="position-fixed p-0 d-none">
@@ -534,6 +528,7 @@
     </div>
 
     <div class='container mt-3 p-0'>
+        {% city_shops %}
         {% if weaponry_singlehand or weaponry_twohand %}
         <div class='ms-0 ps-0 row text-center c-gold p-2 rounded border border-warning bg-dark mt-1' onclick="showOrHideBlock(this,'smith-items')" style="width: 100%;">
             <h2>{{ shop_labels|dict_get:"Kowal" }}<span class="ms-2 d-inline-block" style="width: 1em; height: 1em; vertical-align: -0.12em; background-color: currentColor; -webkit-mask: url('{% static 'DunnoRPG/img/icons/axe-sword.svg' %}') center / contain no-repeat; mask: url('{% static 'DunnoRPG/img/icons/axe-sword.svg' %}') center / contain no-repeat;"></span></h2>
@@ -578,7 +573,7 @@
                         </div>
                         <div class="row-10">
                             <div class="col p-2" style="text-align: left;">
-                                <i class="neutral-high city-item-skill">{{ item.skill_text|itemSkillWithLinks:item.skill_preview_limit }}</i>
+                                <i class="neutral-high city-item-skill">{{ item.skill_text|citySkillPreview:city_skill_ids }}</i>
                             </div>
                         </div>
                     </div>
@@ -634,7 +629,7 @@
                         </div>
                         <div class="row-10">
                             <div class="col p-2" style="text-align: left;">
-                                <i class="neutral-high city-item-skill">{{ item.skill_text|itemSkillWithLinks:item.skill_preview_limit }}</i>
+                                <i class="neutral-high city-item-skill">{{ item.skill_text|citySkillPreview:city_skill_ids }}</i>
                             </div>
                         </div>
                     </div>
@@ -695,7 +690,7 @@
                         </div>
                         <div class="row-10">
                             <div class="col p-2" style="text-align: left;">
-                                <i class="neutral-high city-item-skill">{{ item.skill_text|itemSkillWithLinks:item.skill_preview_limit }}</i>
+                                <i class="neutral-high city-item-skill">{{ item.skill_text|citySkillPreview:city_skill_ids }}</i>
                             </div>
                         </div>
                     </div>
@@ -752,7 +747,7 @@
                         </div>
                         <div class="row-10">
                             <div class="col p-2" style="text-align: left;">
-                                <i class="neutral-high city-item-skill">{{ item.skill_text|itemSkillWithLinks:item.skill_preview_limit }}</i>
+                                <i class="neutral-high city-item-skill">{{ item.skill_text|citySkillPreview:city_skill_ids }}</i>
                             </div>
                         </div>
                     </div>
@@ -802,7 +797,7 @@
                         </div>
                         <div class="row-10">
                             <div class="col p-2" style="text-align: left;">
-                                <i class="neutral-high city-item-skill">{{ item.skill_text|itemSkillWithLinks:item.skill_preview_limit }}</i>
+                                <i class="neutral-high city-item-skill">{{ item.skill_text|citySkillPreview:city_skill_ids }}</i>
                             </div>
                         </div>
                     </div>
@@ -892,7 +887,7 @@
                         </div>
                         <div class="row-10">
                             <div class="col p-2" style="text-align: left;">
-                                <i class="neutral-high city-item-skill">{{ item.skill_text|itemSkillWithLinks:item.skill_preview_limit }}</i>
+                                <i class="neutral-high city-item-skill">{{ item.skill_text|citySkillPreview:city_skill_ids }}</i>
                             </div>
                         </div>
                     </div>
@@ -938,7 +933,7 @@
                         </div>
                         <div class="row-10">
                             <div class="col p-2" style="text-align: left;">
-                                <i class="neutral-high city-item-skill">{{ item.skill_text|itemSkillWithLinks:item.skill_preview_limit }}</i>
+                                <i class="neutral-high city-item-skill">{{ item.skill_text|citySkillPreview:city_skill_ids }}</i>
                             </div>
                         </div>
                     </div>
@@ -966,6 +961,8 @@
         </div>
         {% endif %}
 
+        {% endcity_shops %}
+
         {% if books %}
         <div class="ms-0 ps-0 row text-center c-gold p-2 rounded border border-warning bg-dark mt-1 w-100" onclick="showOrHideBlock(this,'library-items')">
             <h2>{{ shop_labels|dict_get:"Biblioteka" }}<span class="ms-2 d-inline-block" aria-hidden="true" style="width: 1em; height: 1em; vertical-align: -0.12em; background-color: currentColor; -webkit-mask: url('{% static 'DunnoRPG/img/icons/open-book.svg' %}') center / contain no-repeat; mask: url('{% static 'DunnoRPG/img/icons/open-book.svg' %}') center / contain no-repeat;"></span></h2>
@@ -975,12 +972,14 @@
                 <div data-city-item-name="{{ item }}" class="mt-2 row bg-gray rounded m-1 border border-primary">
                     <div class="col-9 border-end p-2">
                         <a href="{% url 'item_detail' item.item_id %}">
-                            <b class="city-book-title {{ item.rarity }}"{% if item.reading_warnings %} data-book-reading-warnings="{{ item.reading_warnings }}"{% endif %}>
+                            {% with warning=book_warnings|dict_get:item %}
+                            <b class="city-book-title {{ item.rarity }}"{% if warning %} data-book-reading-warnings="{{ warning }}"{% endif %}>
                                 {{ item }}
-                                {% if item.reading_warnings %}
+                                {% if warning %}
                                     <span class="city-hazard-icon" role="img" hidden></span>
                                 {% endif %}
                             </b>
+                            {% endwith %}
                         </a>
                         <div class="neutral-high">{{ item.book_category }}</div>
                         {% for skill_name, level in item.book_skills %}
@@ -1002,6 +1001,7 @@
         </div>
         {% endif %}
 
+        {% city_shops %}
         {% if trophies %}
         <div class='ms-0 ps-0 row text-center c-gold p-2 rounded border border-warning bg-dark mt-1' onclick="showOrHideBlock(this,'hunter')" style="width: 100%;">
             <h2>{{ shop_labels|dict_get:"Myśliwy" }}<span class="ms-2 d-inline-block" style="width: 1em; height: 1em; vertical-align: -0.12em; background-color: currentColor; -webkit-mask: url('{% static 'DunnoRPG/img/icons/wolf-trap.svg' %}') center / contain no-repeat; mask: url('{% static 'DunnoRPG/img/icons/wolf-trap.svg' %}') center / contain no-repeat;"></span></h2>
@@ -1021,7 +1021,7 @@
                         </div>
                         <div class="row-10">
                             <div class="col p-2" style="text-align: left;">
-                                <i class="neutral-high city-item-skill">{{ item.skill_text|itemSkillWithLinks:item.skill_preview_limit }}</i>
+                                <i class="neutral-high city-item-skill">{{ item.skill_text|citySkillPreview:city_skill_ids }}</i>
                             </div>
                         </div>
                     </div>
@@ -1082,7 +1082,7 @@
                         </div>
                         <div class="row-10">
                             <div class="col p-2" style="text-align: left;">
-                                <i class="neutral-high city-item-skill">{{ item.skill_text|itemSkillWithLinks:item.skill_preview_limit }}</i>
+                                <i class="neutral-high city-item-skill">{{ item.skill_text|citySkillPreview:city_skill_ids }}</i>
                             </div>
                         </div>
                     </div>
@@ -1144,7 +1144,7 @@
                         </div>
                         <div class="row-10">
                             <div class="col p-2" style="text-align: left;">
-                                <i class="neutral-high city-item-skill">{{ item.skill_text|itemSkillWithLinks:item.skill_preview_limit }}</i>
+                                <i class="neutral-high city-item-skill">{{ item.skill_text|citySkillPreview:city_skill_ids }}</i>
                             </div>
                         </div>
                     </div>
@@ -1184,6 +1184,8 @@
         </div>
         {% endif %}
 
+        {% endcity_shops %}
+
         {% if city.healer %}
         <div class='ms-0 ps-0 row text-center c-gold p-2 rounded border border-warning bg-dark mt-1' onclick="showOrHideBlock(this,'medic')" style="width: 100%;">
             <h2>{{ shop_labels|dict_get:"Uzdrowiciel" }}<span class="ms-2 d-inline-block" style="width: 1em; height: 1em; vertical-align: -0.12em; background-color: currentColor; -webkit-mask: url('{% static 'DunnoRPG/img/icons/plague-doctor-profile.svg' %}') center / contain no-repeat; mask: url('{% static 'DunnoRPG/img/icons/plague-doctor-profile.svg' %}') center / contain no-repeat;"></span></h2>
@@ -1210,39 +1212,38 @@
             <h2>{{ shop_labels|dict_get:"Naprawa" }}<span class="fas fa-tools ms-2"></span></h2>
         </div>
         <div id='fix' class='container text-center c-gold rounded border border-primary bg-dark d-none p-0 m-0' style="width: 100%;">
-            {% for char in characters %}
-                {% for item in char.repair_items %}
-                <div data-repair-character="{{ char.id }}" class="d-none mt-2 row bg-gray rounded m-1 border border-primary align-items-center">
-                    <span class="col-5 h5 m-1 {{ item.rarity }}">
-                        {{ item.name }}{% if item.repair_amount > 1 %} ×{{ item.repair_amount }}{% endif %}
-                    </span>
-                    <span class="col-2 m-1 fw-bold">{{ item.durability_percent|floatformat:"0" }}%</span>
+            {{ repair_items|json_script:"city-repairs" }}
+            <template id="repair-row">
+                <div class="mt-2 row bg-gray rounded m-1 border border-primary align-items-center">
+                    <span class="repair-name col-5 h5 m-1"></span>
+                    <span class="repair-percent col-2 m-1 fw-bold"></span>
                     <button type="button" class="col-4 btn btn-sm btn-success m-1"
-                            data-repair-url="{% url 'fix_item' %}" data-character-id="{{ char.id }}"
-                            data-item-id="{{ item.id }}" data-source="{{ item.repair_source }}" onclick="fix(this)">
-                        Napraw: {{ item.repair_cost|floatformat:"-1u" }} monet
-                    </button>
+                            data-repair-url="{% url 'fix_item' %}" onclick="fix(this)"></button>
                 </div>
-                {% endfor %}
-            {% endfor %}
+            </template>
+            <div id="repair-items"></div>
             <p id="repair-empty" class="m-2 d-none">Wybrana postać nie ma przedmiotów wymagających naprawy.</p>
         </div>
         {% endif %}
 
     </div>
  
-</div>    
-
+</div>
+    {% endlocalize %}
 {% endif %}
 
 <script>
     const changeVisitingCityUrl = "{% url 'change_visiting_city' %}"
 
-    document.title = document.getElementById('city-name').textContent.trim() + " | DunnoRPG"
+    const cityName = document.getElementById('city-name')
+    if(cityName) document.title = cityName.textContent.trim() + " | DunnoRPG"
     document.getElementById('tb-city').classList.remove('btn-outline-warning')
     document.getElementById('tb-city').classList.add('btn-outline-primary')
     
 
+    let repairItems = readCityRepairs()
+    const pendingRepairs = new Set()
+    const searchTexts = new WeakMap()
     restoreBuyingCharacter()
     updateArmorWeightWarnings()
     updateBookReadingWarnings()
@@ -1283,12 +1284,9 @@
                     characterSelect.value = selectedCharacterId
                 }
             }
-            const refreshedCharismaData = documentFromDatabase.getElementById('city-charisma-data')
-            if(refreshedCharismaData){
-                document.getElementById('city-charisma-data').innerHTML = refreshedCharismaData.innerHTML
-            }
             const itemSearch = document.getElementById('city-item-search')?.value || ''
-            currentContent.innerHTML = refreshedContent.innerHTML
+            currentContent.replaceWith(refreshedContent)
+            repairItems = readCityRepairs()
             document.getElementById('city-item-search').value = itemSearch
             document.getElementById('city-name').replaceChildren(
                 ...Array.from(documentFromDatabase.getElementById('city-name').childNodes, node => node.cloneNode(true))
@@ -1320,18 +1318,24 @@
     }
 
     function filterCityItems(){
-        const query = (document.getElementById('city-item-search')?.value || '').trim().toLocaleLowerCase('pl')
+        const input = document.getElementById('city-item-search')
+        if(!input) return
+        const query = input.value.trim().toLocaleLowerCase('pl')
         const searching = Boolean(query)
+        if(!searching && !input.dataset.searching) return
+        if(searching) input.dataset.searching = 'true'
+        else delete input.dataset.searching
         document.querySelectorAll('[data-city-item-name]').forEach(row => {
-            const heading = row.querySelector('.col-9 > .row-10:first-child')
-            const searchText = (heading?.textContent || row.dataset.cityItemName).replace(/\s+/g, ' ').trim().toLocaleLowerCase('pl')
-            row.classList.toggle('city-search-hidden', searching && !searchText.includes(query))
+            if(searching && !searchTexts.has(row)){
+                const heading = row.querySelector('.col-9 > .row-10:first-child')
+                searchTexts.set(row, (heading?.textContent || row.dataset.cityItemName).replace(/\s+/g, ' ').trim().toLocaleLowerCase('pl'))
+            }
+            row.classList.toggle('city-search-hidden', searching && !searchTexts.get(row).includes(query))
         })
 
         document.querySelectorAll('#city-refresh-content [onclick^="showOrHideBlock("]').forEach(heading => {
             const section = heading.nextElementSibling
-            const rows = Array.from(section.querySelectorAll('[data-city-item-name]'))
-            const hasMatches = rows.some(row => !row.classList.contains('city-search-hidden') && !row.classList.contains('d-none'))
+            const hasMatches = searching && section.querySelector('[data-city-item-name]:not(.city-search-hidden, .d-none)')
             heading.classList.toggle('city-search-hidden', searching && !hasMatches)
             section.classList.toggle('city-search-hidden', searching && !hasMatches)
             if(searching){
@@ -1346,7 +1350,7 @@
 
             section.querySelectorAll('.city-category-toggle').forEach(button => {
                 const category = button.closest('.city-category-heading')
-                const categoryMatches = getCityCategoryContent(button).some(content => {
+                const categoryMatches = searching && getCityCategoryContent(button).some(content => {
                     const rows = content.matches('[data-city-item-name]') ? [content] : Array.from(content.querySelectorAll('[data-city-item-name]'))
                     return rows.some(row => !row.classList.contains('city-search-hidden') && !row.classList.contains('d-none'))
                 })
@@ -1363,8 +1367,7 @@
             })
 
         })
-        const hasResults = Array.from(document.querySelectorAll('[data-city-item-name]'))
-            .some(row => !row.classList.contains('city-search-hidden') && !row.classList.contains('d-none'))
+        const hasResults = searching && document.querySelector('[data-city-item-name]:not(.city-search-hidden, .d-none)')
         document.getElementById('city-item-search-empty')?.classList.toggle('d-none', !searching || hasResults)
     }
 
@@ -1463,7 +1466,15 @@
             const icon = category.querySelector('.city-hazard-icon')
             if(icon) icon.hidden = !tooHeavy
         })
-        document.querySelectorAll('[data-shop-item-id]').forEach(button => {
+        const content = document.getElementById('city-refresh-content')
+        if(!content) return
+        if(!filterEnabled && !affordableOnly && !content.dataset.filtersApplied){
+            filterCityItems()
+            return
+        }
+        if(filterEnabled || affordableOnly) content.dataset.filtersApplied = 'true'
+        else delete content.dataset.filtersApplied
+        content.querySelectorAll('[data-shop-item-id]').forEach(button => {
             const row = button.closest('.row.bg-gray')
             if(!row) return
             const tooHeavy = Boolean(filterEnabled && row.querySelector('.city-armor-too-heavy'))
@@ -1773,19 +1784,40 @@
         }
     }
 
+    function readCityRepairs(){
+        return JSON.parse(document.getElementById('city-repairs')?.textContent || '{}')
+    }
+
     function updateRepairItems(){
+        const list = document.getElementById('repair-items')
+        if(!list) return
+        const template = document.getElementById('repair-row')
         const selected = document.getElementById('choosing_char_select')?.value
-        let visible = 0
-        document.querySelectorAll('[data-repair-character]').forEach(row => {
-            const matches = row.dataset.repairCharacter === selected
-            row.classList.toggle('d-none', !matches)
-            if(matches) visible++
+        const items = repairItems[selected] || []
+        list.replaceChildren()
+        items.forEach(item => {
+            const row = template.content.firstElementChild.cloneNode(true)
+            row.dataset.repairCharacter = selected
+            const name = row.querySelector('.repair-name')
+            name.className += ' ' + (item.rarity || '')
+            name.textContent = item.name + (item.amount > 1 ? ' ×' + item.amount : '')
+            row.querySelector('.repair-percent').textContent = item.percent + '%'
+            const button = row.querySelector('button')
+            button.disabled = pendingRepairs.has(item.source + ':' + item.id)
+            button.dataset.characterId = selected
+            button.dataset.itemId = item.id
+            button.dataset.source = item.source
+            button.textContent = 'Napraw: ' + item.cost + ' monet'
+            list.append(row)
         })
-        document.getElementById('repair-empty')?.classList.toggle('d-none', visible > 0)
+        document.getElementById('repair-empty').classList.toggle('d-none', items.length > 0)
     }
 
     async function fix(button){
-        if(button.disabled){ return }
+        const {characterId, itemId, source} = button.dataset
+        const key = source + ':' + itemId
+        if(button.disabled || pendingRepairs.has(key)) return
+        pendingRepairs.add(key)
         button.disabled = true
         try{
             const response = await fetch(button.dataset.repairUrl, {
@@ -1796,9 +1828,9 @@
                     'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').content,
                 },
                 body: JSON.stringify({
-                    char_id: button.dataset.characterId,
-                    item_id: button.dataset.itemId,
-                    source: button.dataset.source,
+                    char_id: characterId,
+                    item_id: itemId,
+                    source,
                 }),
             })
             if(!response.headers.get('content-type')?.includes('application/json')){
@@ -1807,15 +1839,17 @@
             const data = await response.json()
             if(!response.ok){ throw new Error(data.message || 'Nie udało się naprawić przedmiotu.') }
             updateCityCharacterCoins(data.character_id, data.coins)
-            button.closest('[data-repair-character]').remove()
-            updateRepairItems()
+            repairItems[characterId] = (repairItems[characterId] || []).filter(
+                item => item.source !== source || String(item.id) !== itemId
+            )
             updateArmorWeightWarnings()
             updateBuyPrice()
             showHealingMessage(data.message, true)
         }catch(error){
             showHealingMessage(error.message, false)
         }finally{
-            button.disabled = false
+            pendingRepairs.delete(key)
+            updateRepairItems()
         }
     }
 </script>

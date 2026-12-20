@@ -1,12 +1,9 @@
 {% load static %}
-{% load compress %}
 {% load filters %}
 <!DOCTYPE html>
 <html lang="pl">
     <head>
-        {% compress css %}
-        <link type="text/x-scss" href="{% static 'DunnoRPG/style.scss' %}"     rel="stylesheet" media="screen">
-        {% endcompress %}
+        {% game_stylesheet %}
 
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -22,7 +19,7 @@
 
         <title> {% block title %} DunnoRPG {% endblock %} </title>
     </head>
-    {% chapter_background_url as background_url %}
+    {% chapter_background_url current_chapter as background_url %}
     <body{% if background_url %} data-chapter-background="{{ background_url }}"{% endif %}>
         {% if background_url %}
             <script>

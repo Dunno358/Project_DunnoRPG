@@ -55,6 +55,10 @@ def add_active_effect(owner, character, name, time, desc='', refresh_time=None):
             return models.Effects.objects.create(owner=owner, character=character, name=name, time=time, desc=desc)
 
 
+def _effect_definitions():
+    return models.Effects_Decs.objects.filter(name=OuterRef('name')).order_by('pk')
+
+
 def active_effects(character):
     if isinstance(character, dict):
         name, owner = character['name'], character.get('owner')
@@ -63,7 +67,7 @@ def active_effects(character):
     effects = models.Effects.objects.filter(character=name)
     if owner is not None:
         effects = effects.filter(owner=owner)
-    definitions = models.Effects_Decs.objects.filter(name=OuterRef('name')).order_by('pk')
+    definitions = _effect_definitions()
     return effects.annotate(
         description=Subquery(definitions.values('desc')[:1]),
         actions=Subquery(definitions.values('actions')[:1]),
@@ -132,12 +136,30 @@ def mobility_cap(character):
     return min(caps, default=None)
 
 
-def effect_stat_modifier(character, field):
+def _stat_modifier(effects, field):
     pattern = rf'{re.escape(field)}([+-][0-9]+)'
     return sum(
-        int(match[1]) for _, _, action in effect_actions(active_effects(character))
+        int(match[1]) for _, _, action in effect_actions(effects)
         if (match := re.fullmatch(pattern, action, re.IGNORECASE))
     )
+
+
+def effect_stat_modifier(character, field):
+    return _stat_modifier(active_effects(character), field)
+
+
+def effect_stat_modifiers(characters, field):
+    identities = {char.pk: (char.owner, char.name) for char in characters}
+    by_character = {identity: [] for identity in identities.values()}
+    effects = models.Effects.objects.filter(
+        character__in={name for _, name in by_character},
+        owner__in={owner for owner, _ in by_character},
+    ).annotate(actions=Subquery(_effect_definitions().values('actions')[:1])).only('owner', 'character')
+    for effect in effects:
+        key = (effect.owner, effect.character)
+        if key in by_character:
+            by_character[key].append(effect)
+    return {pk: _stat_modifier(by_character[key], field) for pk, key in identities.items()}
 
 
 def adrenaline_percent(character):
