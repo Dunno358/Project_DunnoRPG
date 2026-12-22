@@ -145,7 +145,7 @@
                 <form id="hp-form" class='' method="post" action="change-health" onsubmit="changeHealth(event)">
                     {% csrf_token %}
                     <span class="text-white-50" onclick="showInfoCard('Życie', 'Punkty Życia zostają zwiększone o 1 za każde 5 lvl')">Życie:</span>
-                    <input type='number' id='hp-val' class='c-gold text-center bg-gray bg-gradient border-0 h6' style='width: 6vw' value='{{ value.HP|unlocalize }}' name="hp">/{{ value.fullHP }}
+                    <input type='number' id='hp-val' class='c-gold text-center bg-gray bg-gradient border-0 h6' style='width: 6vw' value='{{ value.HP|unlocalize }}' name="hp">/<span id="full-hp">{{ value.fullHP }}</span>
                 </form>
             </div>
         </div>

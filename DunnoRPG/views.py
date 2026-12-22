@@ -3104,14 +3104,7 @@ def change_food_water(request, **kwargs):
                     "stat_type": stat_type,
                     "value": getattr(char, stat_type),
                     "hp": char.HP,
-                    "effects_html": render_to_string(
-                        "dunnorpg/character_effects_block.html",
-                        {
-                            "character": char,
-                            "effect_definitions": models.Effects_Decs.objects.order_by('name'),
-                        },
-                        request=request,
-                    ),
+                    "effects_html": render_character_effects(request, char),
                     **extra_data,
                 }, status=200)
 
@@ -3131,91 +3124,99 @@ def change_food_water(request, **kwargs):
             messages.error(request, msg)
             return redirect('character_detail', kwargs['char_id'])
 
+
+def render_character_effects(request, char):
+    return render_to_string(
+        "dunnorpg/character_effects_block.html",
+        {"character": char, "effect_definitions": models.Effects_Decs.objects.order_by('name')},
+        request=request,
+    )
+
+
 def count_hp_level_change(previous_level, current_level):
     return current_level // 5 - previous_level // 5
 
-def manageExp(char, exp):
-    msg = ''
-    msg_type = 'success'
-    waterMessage = ""
-    foodMessage = ""
-    try:
-        try:
-            amount = int(exp)
-        except:
-            amount = 0
-        previous_level = char.level
-        total_exp = max(0, ((previous_level - 1) * 100) + int(char.exp) + amount)
-        char.level = (total_exp // 100) + 1
-        char.exp = total_exp % 100
-        level_change = char.level - previous_level
-        hp_change = count_hp_level_change(previous_level, char.level)
 
-        if level_change > 0:
-            char.points_left = (char.points_left or 0) + level_change
-            if hp_change > 0:
-                char.fullHP = (char.fullHP or 0) + hp_change
-                char.HP += hp_change
-            if not is_player_animal(char):
-                char, waterMessage = manageFoodAndWater(char, -20*level_change, "water")
-                char, foodMessage = manageFoodAndWater(char, -20*level_change, "food")
-            msg = f"Zdobyto poziom! Nowy poziom to {char.level}, otrzymano {level_change} punktów umiejętności."
-            if hp_change > 0:
-                msg += f" Punkty Życia zwiększone o {hp_change}."
-            if waterMessage != "":
-                msg += f" {waterMessage}"
-            if foodMessage != "":
-                msg += f" {foodMessage}"
-        elif level_change < 0:
-            levels_lost = abs(level_change)
-            char.points_left = max(0, (char.points_left or 0) - levels_lost)
-            hp_lost = abs(hp_change)
-            if hp_lost > 0:
-                char.fullHP = max(0, (char.fullHP or 0) - hp_lost)
-                char.HP = max(0, min(char.HP - hp_lost, char.fullHP))
-            msg = f"Liczba utraconych poziomów: {levels_lost}. Nowy poziom to {char.level}, pozostało {char.exp}% doświadczenia."
-            if hp_lost > 0:
-                msg += f" Punkty Życia zmniejszone o {hp_lost}."
-        else:
-            if amount >= 0:
-                msg = f"Dodano {amount} doświadczenia, łącznie masz już {char.exp}% doświadczenia"
-            else:
-                msg = f"Zabrano {abs(amount)} doświadczenia, pozostało ci {char.exp}% doświadczenia"
+def manageExp(char, amount):
+    water_message = ""
+    food_message = ""
+    effects_changed = False
+    previous_level = char.level
+    total_exp = max(0, ((previous_level - 1) * 100) + int(char.exp) + amount)
+    char.level = (total_exp // 100) + 1
+    char.exp = total_exp % 100
+    level_change = char.level - previous_level
+    hp_change = count_hp_level_change(previous_level, char.level)
 
-        char.save()
-
-    except Exception as e:
-        msg = f"Błąd: {e}"
-        msg_type = 'error'
-        print(traceback.format_exc())
-
-    return char, msg, msg_type
-
-def add_exp(request, **kwargs):
-    char = get_object_or_404(models.Character, id=kwargs['char_id'])
-    exp = kwargs['exp']
-
-    char, msg, msg_type = manageExp(char, exp)
-
-    if msg_type == 'error':
-        messages.error(request, f"{char.name}: {msg}")
+    if level_change > 0:
+        char.points_left = (char.points_left or 0) + level_change
+        if hp_change > 0:
+            char.fullHP = (char.fullHP or 0) + hp_change
+            char.HP += hp_change
+        if not is_player_animal(char):
+            water_message, water_changed = _change_food_water(char, -20 * level_change, "water")
+            food_message, food_changed = _change_food_water(char, -20 * level_change, "food")
+            effects_changed = water_changed or food_changed
+        msg = f"Zdobyto poziom! Nowy poziom to {char.level}, otrzymano {level_change} punktów umiejętności."
+        if hp_change > 0:
+            msg += f" Punkty Życia zwiększone o {hp_change}."
+        if water_message != "":
+            msg += f" {water_message}"
+        if food_message != "":
+            msg += f" {food_message}"
+    elif level_change < 0:
+        levels_lost = abs(level_change)
+        char.points_left = max(0, (char.points_left or 0) - levels_lost)
+        hp_lost = abs(hp_change)
+        if hp_lost > 0:
+            char.fullHP = max(0, (char.fullHP or 0) - hp_lost)
+            char.HP = max(0, min(char.HP - hp_lost, char.fullHP))
+        msg = f"Liczba utraconych poziomów: {levels_lost}. Nowy poziom to {char.level}, pozostało {char.exp}% doświadczenia."
+        if hp_lost > 0:
+            msg += f" Punkty Życia zmniejszone o {hp_lost}."
     else:
-        messages.success(request, f"{char.name}: {msg}")
-
-    selected_character_ids = [
-        character_id for character_id in request.GET.getlist('exp_animals')
-        if str(character_id).isdigit()
-    ]
-    selected_characters = get_additional_exp_characters(char).filter(id__in=selected_character_ids)
-
-    for selected_character in selected_characters:
-        selected_character, selected_msg, selected_msg_type = manageExp(selected_character, exp)
-        if selected_msg_type == 'error':
-            messages.error(request, f"{selected_character.name}: {selected_msg}")
+        if amount >= 0:
+            msg = f"Dodano {amount} doświadczenia, łącznie masz już {char.exp}% doświadczenia"
         else:
-            messages.success(request, f"{selected_character.name}: {selected_msg}")
+            msg = f"Zabrano {abs(amount)} doświadczenia, pozostało ci {char.exp}% doświadczenia"
 
-    return redirect('character_detail', char.id)
+    fields = ['exp']
+    if level_change:
+        fields.extend(['level', 'points_left', 'HP', 'fullHP', 'food', 'water'])
+    char.save(update_fields=fields)
+    return msg, effects_changed
+
+
+@require_POST
+@transaction.atomic
+def add_exp(request, char_id):
+    char = get_object_or_404(models.Character.objects.select_for_update(), pk=char_id)
+    if not request.user.is_authenticated or (char.owner != request.user.username and not request.user.is_superuser):
+        return JsonResponse({'error': 'Brak dostępu do postaci.'}, status=403)
+
+    try:
+        amount = int(request.POST.get('exp', ''))
+    except ValueError:
+        return JsonResponse({'error': 'Wpisz całkowitą liczbę punktów EXP.'}, status=400)
+
+    previous_level = char.level
+    message, effects_changed = manageExp(char, amount)
+    results = [f"{char.name}: {message}"]
+
+    selected_ids = [pk for pk in request.POST.getlist('exp_animals') if pk.isdecimal()]
+    if selected_ids:
+        selected = get_additional_exp_characters(char).filter(pk__in=selected_ids).select_for_update()
+        for companion in selected:
+            message, _ = manageExp(companion, amount)
+            results.append(f"{companion.name}: {message}")
+
+    data = {'exp': char.exp, 'level': char.level, 'messages': results}
+    if char.level != previous_level:
+        data.update(points_left=char.points_left, hp=char.HP, full_hp=char.fullHP, food=char.food, water=char.water)
+    if effects_changed and request.POST.get('include_effects'):
+        data['effects_html'] = render_character_effects(request, char)
+    return JsonResponse(data)
+
 
 def char_wear_item(request, **kwargs):
     char = get_object_or_404(models.Character, id=kwargs['char_id'])
@@ -3639,7 +3640,12 @@ def spend_combat_nourishment(character):
         character.save(update_fields=['HP', 'water', 'food'])
 
 
-def manageFoodAndWater(char, value, stat_type):  # stat_type: "food" or "water"
+def manageFoodAndWater(char, value, stat_type):
+    message, _ = _change_food_water(char, value, stat_type)
+    return char, message
+
+
+def _change_food_water(char, value, stat_type):
     effects = models.Effects.objects.filter(owner=char.owner, character=char.name)
     condition = {"food": "Głód", "water": "Pragnienie"}[stat_type]
     effect_name = "Utrudnienie"
@@ -3650,10 +3656,11 @@ def manageFoodAndWater(char, value, stat_type):  # stat_type: "food" or "water"
     setattr(char, stat_type, min(100, max(0, value_changed)))
 
     if value_changed > 20:
-        condition_effects.delete()
-        return char, ""
+        deleted, _ = condition_effects.delete()
+        return "", bool(deleted)
 
-    if not condition_effects.exists():
+    created = not condition_effects.exists()
+    if created:
         models.Effects.objects.create(owner=char.owner, character=char.name, name=effect_name, desc=description, time=1000)
 
     msg = f"Odczuwasz {condition}"
@@ -3662,7 +3669,7 @@ def manageFoodAndWater(char, value, stat_type):  # stat_type: "food" or "water"
         char.HP = max(0, char.HP - lost_hp)
         if lost_hp:
             msg += f" i tracisz {lost_hp} PŻ"
-    return char, msg
+    return msg, created
 
 
 def can_transfer_inventory(user, character):

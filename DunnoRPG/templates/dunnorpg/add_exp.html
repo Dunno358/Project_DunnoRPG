@@ -1,0 +1,86 @@
+<form method="post" action="{% url 'add_exp' character.id %}" id='add-exp-block' class='position-fixed container-fluid p-0 ms-4 d-none' style='margin-top: 7rem; width: 90%; z-index: 10;'>
+    {% csrf_token %}
+    {% if include_effects %}<input type="hidden" name="include_effects" value="1">{% endif %}
+    <fieldset class="row bg-dark c-gold rounded border border-warning me-1">
+        <div class='col text-center'>
+            <div class='row'>
+                <div class='col mt-2'><p class='c-gold h3'>Dodawanie doświadczenia</p></div>
+            </div>
+            <div class='row mt-3'>
+                <div class='col-2 text-end'><label for="add-exp-input" class="c-gold h6">EXP:</label></div>
+                <div class='col'><input class='text-center w-100 c-gold bg-dark border border-warning rounded' type='number' name='exp' required id='add-exp-input'></div>
+            </div>
+            {% if additional_exp_characters %}
+                <div class='row mt-2'>
+                    <div class='col-2'></div>
+                    <div class='col text-start'>
+                        <p class='fw-bold mb-1'>Dodaj też do:</p>
+                        {% for additional_character in additional_exp_characters %}
+                            <label class='d-block h6 mb-2'>
+                                <input type='checkbox' name='exp_animals' class='add-exp-character me-2' value='{{ additional_character.id }}' style='transform: scale(1.35);'>
+                                {{ additional_character.name }}
+                            </label>
+                        {% endfor %}
+                    </div>
+                </div>
+            {% endif %}
+            <div id="exp-error" class="text-danger mt-2" role="alert"></div>
+            <div class='row mt-4'>
+                <div class='col m-0 p-0'>
+                    <button type='button' onclick="this.form.classList.add('d-none')" class='btn btn-danger w-75 m-1'>Powrót</button>
+                </div>
+                <div class='col m-0 p-0'>
+                    <button type='submit' id='exp-success' class='btn btn-success w-75 m-1'>Dodaj</button>
+                </div>
+            </div>
+        </div>
+    </fieldset>
+</form>
+<div id="exp-result" role="status" class="position-fixed top-0 start-50 translate-middle-x mt-2 p-2 text-center text-white bg-success rounded pe-none d-none"
+     style="z-index: 9999; width: min(90vw, 28rem); white-space: pre-line;"></div>
+
+<script>
+    let expResultTimeout
+    document.getElementById('add-exp-input').addEventListener('input', () => {
+        document.getElementById('exp-error').textContent = ''
+    })
+    document.getElementById('add-exp-block').addEventListener('submit', async (event) => {
+        event.preventDefault()
+        const form = event.currentTarget
+        const fields = form.querySelector('fieldset')
+        if(fields.disabled){ return }
+
+        const body = new FormData(form)
+        const errorBox = document.getElementById('exp-error')
+        const result = document.getElementById('exp-result')
+        errorBox.textContent = ''
+        result.classList.add('d-none')
+        fields.disabled = true
+        try{
+            const response = await fetch(form.action, {
+                method: 'POST',
+                body,
+                headers: {'X-Requested-With': 'XMLHttpRequest'},
+            })
+            const data = await response.json().catch(() => null)
+            if(!response.ok || !data){
+                errorBox.textContent = data?.error || 'Nie udało się zapisać EXP.'
+                return
+            }
+
+            applyExpUpdate(data)
+            form.reset()
+            form.classList.add('d-none')
+            result.textContent = data.messages.join('\n')
+            result.classList.remove('d-none')
+            clearTimeout(expResultTimeout)
+            expResultTimeout = setTimeout(() => result.classList.add('d-none'), 4000)
+        }
+        catch(error){
+            errorBox.textContent = 'Nie udało się potwierdzić zapisu. Sprawdź EXP przed ponownym dodaniem.'
+        }
+        finally{
+            fields.disabled = false
+        }
+    })
+</script>

@@ -238,42 +238,7 @@ style="width: 98%; z-index: 20; margin-left: 0.1rem !important; margin-top: -1re
     </div>
 </div>
 
-<div id='add-exp-block' class='position-fixed container-fluid p-0 ms-4 d-none' style="margin-top: 7rem; width: 90%; z-index: 10;">
-    <div class='row bg-dark c-gold rounded border border-warning me-1'>
-        <div class='col text-center'>
-            <div class="row">
-                <div class="col mt-2"><p class='c-gold h3'>Dodawanie doświadczenia</p></div>
-            </div>
-            <div class="row mt-3">
-                <div class="col-2 text-end"><span class="c-gold h6">EXP: </span></div>
-                <div class="col"><input class="text-center w-100 c-gold bg-dark border border-warning rounded" type="number" value="" id="add-exp-input" /></div>
-            </div>
-            {% if additional_exp_characters %}
-                <div class="row mt-2">
-                    <div class="col-2"></div>
-                    <div class="col text-start">
-                        <p class="fw-bold mb-1">Dodaj też do:</p>
-                        {% for additional_character in additional_exp_characters %}
-                            <label class="d-block h6 mb-2">
-                                <input type="checkbox" class="add-exp-character me-2" value="{{ additional_character.id }}" style="transform: scale(1.35);">
-                                {{ additional_character.name }}
-                            </label>
-                        {% endfor %}
-                    </div>
-                </div>
-            {% endif %}
-
-            <div class="row mt-4">
-                <div class="col m-0 p-0">
-                    <a onclick='document.getElementById("add-exp-block").classList.add("d-none")' id='exp-back' class='btn btn-danger w-75 m-1'>Powrót</a>
-                </div>
-                <div class="col m-0 p-0">
-                    <a onclick="addExp()" id='exp-success' class='btn btn-success w-75 m-1'>Dodaj</a>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
+{% include 'dunnorpg/add_exp.html' with character=object include_effects=True %}
 
 <div id='pop-window' class='d-none position-fixed container-fluid' style='margin-top: 1rem; z-index: 15;'>
     <div class='row bg-dark c-gold rounded border border-warning m-0'>
@@ -1202,6 +1167,7 @@ async function changeCoins(event){
 function updateFoodWaterState(statType, value, data = {}){
     const input = document.getElementById(`${statType}-val`)
     const form = document.getElementById(`${statType}-form`)
+    input.dataset.lastSubmittedValue = String(value)
     if(statType === 'alcohol'){
         const numericValue = Number(value)
         const drunkennessLimit = Number(data.drunkenness_limit ?? input.dataset.drunkennessLimit)
@@ -1344,7 +1310,6 @@ async function changeFoodWater(event, statType){
         else{
             refreshEffectsBlock(data.effects_html)
         }
-        input.dataset.lastSubmittedValue = String(data.value)
         syncCharacterHealth(data.hp)
         if(data.messages){
             showMessages(data.messages)
@@ -3265,16 +3230,16 @@ function show_result_at_window(action){
     }
 }
 
-function addExp(){
-    let exp_val = document.getElementById('add-exp-input').value
+function applyExpUpdate(data){
+    document.getElementById('char-exp').textContent = data.exp
+    document.getElementById('char-lvl').textContent = `Lvl. ${data.level}`
+    if(data.hp === undefined){ return }
 
-    if(exp_val==''){exp_val=0}
-
-    let url = new URL(window.location.origin + window.location.pathname + 'add-exp/' + exp_val)
-    document.querySelectorAll('.add-exp-character:checked').forEach((checkbox) => {
-        url.searchParams.append('exp_animals', checkbox.value)
-    })
-    window.location.replace(url)
+    syncCharacterHealth(data.hp)
+    document.getElementById('full-hp').textContent = data.full_hp
+    updateFoodWaterState('food', data.food)
+    updateFoodWaterState('water', data.water)
+    refreshEffectsBlock(data.effects_html)
 }
 
 function getDiceWMods(instance,modsPoints,getResult=false,text='Result', d0exception=true, prefix=''){
