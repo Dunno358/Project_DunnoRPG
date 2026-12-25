@@ -1,0 +1,11 @@
+{% load filters %}
+{% with skill=item.name|getVisibleSkill:user %}
+    {% if skill %}
+        <div class="row me-0 pe-0">
+            <div class="character-item-skill col text-justified {{ item.name|getItemRarity }} p-0 ps-1 pt-1">
+                {{ skill|itemSkillWithLinks }}
+            </div>
+        </div>
+        <hr class="mb-0 mt-1">
+    {% endif %}
+{% endwith %}

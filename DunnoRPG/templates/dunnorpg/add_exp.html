@@ -1,7 +1,9 @@
-<form method="post" action="{% url 'add_exp' character.id %}" id='add-exp-block' class='position-fixed container-fluid p-0 ms-4 d-none' style='margin-top: 7rem; width: 90%; z-index: 10;'>
+<form method="post" action="{% url 'add_exp' character.id %}" id='add-exp-block'
+      class='position-fixed top-50 start-50 translate-middle d-none'
+      style='width: min(90vw, 32rem); max-height: 90vh; max-height: 90dvh; overflow-y: auto; z-index: 10;'>
     {% csrf_token %}
     {% if include_effects %}<input type="hidden" name="include_effects" value="1">{% endif %}
-    <fieldset class="row bg-dark c-gold rounded border border-warning me-1" style="margin-top: -55%;">
+    <fieldset class="row bg-dark c-gold rounded border border-warning m-0">
         <div class='col text-center'>
             <div class='row'>
                 <div class='col mt-2'><p class='c-gold h3'>Dodawanie doświadczenia</p></div>

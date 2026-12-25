@@ -610,11 +610,20 @@ function initAjaxInput(inputId, formId){
     })
 }
 
+function calculateMountArmor(){
+    const mount = document.getElementById('mount_armor_default')
+    if(!mount) return
+
+    const equipment = document.getElementById('mount_armor_value')
+    mount.textContent = Number(mount.dataset.baseArmor) + Number(equipment?.textContent ?? 0)
+}
+
 function initItemDurabilityForms(){
     document.querySelectorAll('form[action*="changedur-"]').forEach((form) => {
         const input = form.querySelector('input[name="dur"]')
         const durabilityPercent = form.querySelector('.item-durability-percent')
-        const armorValue = form.querySelector('[id^="armor-"][id$="-value"]')
+        const armorValue = form.querySelector('[id^="armor-"][id$="-value"], #mount_armor_value')
+        const mount = form.querySelector('#mount_armor_default')
         const itemStats = form.querySelector('.item-stats')
         if(!input){
             return
@@ -657,8 +666,10 @@ function initItemDurabilityForms(){
                 if(durabilityPercent){
                     durabilityPercent.textContent = data.durability_percent
                 }
-                if(armorValue && data.armor !== undefined){
-                    armorValue.textContent = data.armor
+                if(data.armor !== undefined){
+                    if(armorValue) armorValue.textContent = data.armor
+                    if(mount) mount.dataset.baseArmor = data.armor
+                    if(mount || armorValue?.id === 'mount_armor_value') calculateMountArmor()
                 }
                 if(itemStats && data.block !== undefined && itemStats.textContent.includes('Blok:')){
                     itemStats.textContent = itemStats.textContent.replace(/Blok:\s*\d+/, `Blok: ${data.block}`)
@@ -806,6 +817,7 @@ function initCharacterDetailDynamicContent(){
         initAjaxInput(input.id, `skill-uses-form-${input.id.replace('skill-uses-val-', '')}`)
     })
     initItemDurabilityForms()
+    calculateMountArmor()
     document.querySelectorAll('.character-item-skill').forEach(skill => {
         if(skill.dataset.toggleInitialized) return
         skill.dataset.toggleInitialized = 'true'
@@ -2589,18 +2601,6 @@ function updateCelModWithArmorPenalty(){
     celModElement.innerHTML = formatSignedMod(baseCelMod - armorMod)
 }
 
-function calculateMountArmor(){
-    try{
-        default_armor = document.getElementById("mount_armor_default").innerHTML
-        try{
-            let mount_armor = document.getElementById("mount_armor_value").innerHTML
-            document.getElementById("mount_armor_default").innerHTML = parseInt(default_armor)+parseInt(mount_armor)
-        }catch{}
-    }
-    catch{}
-}
-calculateMountArmor()
-
 function getRandomInt(min=1,max) {
     min = Math.ceil(min);
     max = Math.floor(max);
@@ -3221,7 +3221,8 @@ function show_result_at_window(action){
         const full_move = calculateCharacterMovement(baseMove, parseDisplayedNumber('stat-ZRE'),
             parseDisplayedNumber('stat-ZRE-mod'), parseDisplayedNumber('mobility-mod'), percentModifier)
 
-        showMovementAction(full_move, {% if mount %}{{ mount_mobility|default:0|unlocalize }}{% else %}null{% endif %}, cap)
+        const mountMove = mobility.mountMove === undefined ? null : Number(mobility.mountMove)
+        showMovementAction(full_move, mountMove, cap)
 
     }
     else if (action == 'Parry')
