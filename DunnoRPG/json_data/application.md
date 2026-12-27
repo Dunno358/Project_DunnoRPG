@@ -115,7 +115,7 @@ Kliknij **Walka** obok **Edycji**. Panel pokaże **Dostępną ilość akcji**, *
 
 1. W sekcji ręki kliknij **Wykonaj atak**. Przy wolnej ręce możesz użyć **Pięści**. Przycisk pokazuje koszt akcji. Jeśli widzisz **Przeładuj**, najpierw przygotuj broń tym przyciskiem. Atak umiejętnością zacznij w panelu **Umiejętności → Użyj**.
 2. W formularzu wpisz wynik **K20 (CEL)** i wynik rzutu na obrażenia w wyświetlonych polach. Wybierz **Cel ataku**, np. **Głowa** lub **Torso**. Przy broni dystansowej sprawdź **Amunicję** i **Ilość amunicji**. Uzupełnij ewentualne dodatkowe rzuty, o które poprosi formularz.
-3. Kliknij **Dalej**. Okno wyniku pokazuje trafienie lub chybienie, obrażenia i AP. W **Szczegółach** zobaczysz obliczenia. Przekaż wynik osobie rozliczającej trafioną postać.
+3. Kliknij **Dalej**. Okno wyniku pokazuje trafienie lub chybienie, obrażenia i AP. Po trafieniu w głowę, ręce lub nogi pod obrażeniami zobaczysz też **Utrudnienie** oraz warunek wystąpienia silniejszego efektu. W **Szczegółach** sprawdzisz cel ataku i obliczenia. Przekaż wynik osobie rozliczającej trafioną postać.
 
 ### Przyjmowanie obrażeń
 

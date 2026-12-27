@@ -19,6 +19,15 @@
         text-decoration: line-through;
     }
 
+    /* Keep the equipment controls below the attack button in full color. */
+    .row:has(~ .hand-injury-notice),
+    .hand-injury-notice + button {
+        filter: grayscale(1);
+    }
+    .row:has(~ .hand-injury-notice) a.h4 {
+        color: #ced4da;
+    }
+
     .combat-counters > .row {
         max-width: 36rem;
         margin-left: auto;
@@ -292,6 +301,11 @@ style="width: 98%; z-index: 20; margin-left: 0.1rem !important; margin-top: -1re
         <div class="col text-start">
             <span id="result-div-row3-col2"></span>
         </div>
+    </div>
+
+    <div id="attack-target-result" class="mx-3 mb-3 p-2 text-center border border-warning rounded" role="status" hidden>
+        <strong id="attack-target-effect"></strong>
+        <div id="attack-target-condition" class="small mt-1"></div>
     </div>
 
     <div id="attack-critical-result" class="d-none p-3 text-center" role="status"></div>
@@ -817,6 +831,7 @@ function initCharacterDetailDynamicContent(){
         initAjaxInput(input.id, `skill-uses-form-${input.id.replace('skill-uses-val-', '')}`)
     })
     initItemDurabilityForms()
+    initHandInjuryNotices()
     calculateMountArmor()
     document.querySelectorAll('.character-item-skill').forEach(skill => {
         if(skill.dataset.toggleInitialized) return
@@ -1717,7 +1732,7 @@ function isHit(hand, advantageRoll, disadvantage, skillBonus){
     const hit = dice === 20 || (dice !== 1 && total >= neededAccuracy)
     return [hit, total, neededAccuracy, {
         dice, accuracy, modifier, effects, armorPenalty, advantageRoll, baseAccuracy, penalty, skillBonus,
-        target: target.selectedOptions[0].textContent,
+        target: target.value, targetLabel: target.selectedOptions[0].dataset.label,
     }]
 }
 
@@ -1881,6 +1896,22 @@ function setAttackDescription(element, text, critical){
     })
 }
 
+function renderAttackTargetEffect(hit, damage){
+    const {target, targetLabel} = hit[3]
+    const severeEffects = {
+        head: 'otrzyma Duże Utrudnienie (łącznie −2 do bilansu przewag).',
+        hands: 'dozna urazu ręki. Nie można nią atakować, parować, blokować ani przeładowywać broni.',
+        boots: 'dozna urazu nogi. Jedna uszkodzona noga zmniejsza Mobilność o połowę i daje −K6 do uników. Dwie ograniczają Mobilność do 1 i uniemożliwiają uniki.',
+    }
+    const result = document.getElementById('attack-target-result')
+    result.hidden = !hit[0] || damage <= 0 || !severeEffects[target]
+    if(result.hidden){ return }
+
+    document.getElementById('attack-target-effect').textContent = `${targetLabel} · Utrudnienie (−1 do bilansu przewag celu)`
+    document.getElementById('attack-target-condition').textContent =
+        `Jeśli cel straci co najmniej połowę PŻ sprzed trafienia, ${severeEffects[target]}`
+}
+
 function renderAttackDetails(attack, hit, critical, saved, finalAp){
     const number = value => Number(value).toLocaleString('pl-PL', {maximumFractionDigits: 10, useGrouping: false})
     const signed = value => `${value >= 0 ? '+' : ''}${number(value)}`
@@ -1895,7 +1926,7 @@ function renderAttackDetails(attack, hit, critical, saved, finalAp){
     const adjustedDamage = number(ammoDamage * attack.durability)
     const criticalAp = attack.baseAp * (critical.ap_multiplier - 1) + critical.ap_bonus
 
-    lines.push('Celność:', `K20: ${number(accuracy.dice)}`)
+    lines.push(`Cel ataku: ${accuracy.targetLabel}`, 'Celność:', `K20: ${number(accuracy.dice)}`)
     bonus('Modyfikator umiejętności do CEL', accuracy.skillBonus)
     bonus('CEL (z modyfikatorami)', accuracy.accuracy + accuracy.modifier)
     bonus('Efekty', accuracy.effects)
@@ -1988,8 +2019,25 @@ function hasActionsForAttack(hand, reload=false, skill=null){
 function canUseHandItem(hand){
     const affected = document.getElementsByName('Effects')[0]?.dataset.injuredHands || ''
     const hands = affected.toLowerCase().split(',')
-    const weapon = document.getElementById(`${hand[0]}-name`)
+    const weapon = getAttackWeapon(hand)
     return !affected || (!hands.includes(hand) && weapon?.dataset.twoHanded !== 'true')
+}
+
+function initHandInjuryNotices(){
+    for(const hand of ['left', 'right']){
+        const button = document.getElementById(`${hand}-attack-btn`)
+        if(!button || button.disabled || canUseHandItem(hand)){ continue }
+
+        const notice = document.createElement('div')
+        notice.id = `${hand}-injury-notice`
+        notice.className = 'hand-injury-notice text-center text-warning fw-bold py-2'
+        notice.textContent = getAttackWeapon(hand).dataset.twoHanded === 'true'
+            ? 'Wymaga dwóch sprawnych rąk'
+            : hand === 'left' ? 'Uszkodzona lewa ręka' : 'Uszkodzona prawa ręka'
+        button.before(notice)
+        button.disabled = true
+        button.setAttribute('aria-describedby', notice.id)
+    }
 }
 
 async function handleWeaponAction(hand, item_id=''){
@@ -2153,6 +2201,7 @@ async function showAttackResult(){
         const critical = data.critical
         let ap = attack.baseAp * critical.ap_multiplier + attack.ammoAp + critical.ap_bonus
         if(critical.ap_cap !== null){ ap = Math.min(critical.ap_cap, ap) }
+        renderAttackTargetEffect(hit, result)
         renderAttackDetails(attack, hit, critical, data, ap)
         const criticalResult = document.getElementById('attack-critical-result')
         criticalResult.classList.toggle('d-none', !critical.kind)
@@ -2360,6 +2409,7 @@ async function showParryResult(hand){
         document.getElementById('result-div-row2').textContent = weapon.textContent.trim()
         document.getElementById('result-div-row3-col1').textContent = 'Wynik: '
         document.getElementById('result-div-row3-col2').textContent = result
+        document.getElementById('attack-target-result').hidden = true
         document.getElementById('attack-critical-result').classList.add('d-none')
         document.getElementById('attack-details-content').textContent = [
             `${values.damageDice}: ${dice.value}`, `SIŁ: ${Math.floor(strength / 2)}`,
@@ -2435,6 +2485,7 @@ async function showDodgeResult(){
         document.getElementById('result-div-row2').textContent = ''
         document.getElementById('result-div-row3-col1').textContent = 'Wynik: '
         document.getElementById('result-div-row3-col2').textContent = result
+        document.getElementById('attack-target-result').hidden = true
         document.getElementById('attack-critical-result').classList.add('d-none')
         document.getElementById('attack-details-content').textContent = [
             `K20: ${roll}`, `ZRE: ${agility}`, `Modyfikatory ZRE (z pancerzem): ${modifier}`,
