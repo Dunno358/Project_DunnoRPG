@@ -10,7 +10,7 @@
         {% for type_label, type_items in type_groups %}
         <div class="row align-items-center city-category-heading">
             <div class="col"><hr></div>
-            <div class="col-auto"><button type="button" class="city-category-toggle" aria-expanded="false" onclick="toggleCityCategory(this)">{% if type_label == "bolt" %}Bełt{% elif type_label == "arrow" %}Strzała{% else %}{{ type_items.0|getItemType:"pl" }}{% endif %}</button></div>
+            <div class="col-auto"><button type="button" class="city-category-toggle" aria-expanded="false" onclick="toggleCityCategory(this)">{% if type_label == "bolt" %}Bełt{% elif type_label == "arrow" %}Strzała{% elif type_label == "amunicja" and type_items.0.item_category == "ammo_range" %}Inne{% else %}{{ type_items.0|getItemType:"pl" }}{% endif %}</button></div>
             <div class="col"><hr></div>
         </div>
         <div class="city-category-content city-category-collapsed">
