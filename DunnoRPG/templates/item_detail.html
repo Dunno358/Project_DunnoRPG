@@ -23,19 +23,11 @@
         </div>
     </div>
 
-    <div id='iframe-card' class="container position-fixed m-0 p-0 pb-3 mt-0 d-none" 
-    style="width: 98%; z-index: 5; margin-left: 0.22rem !important; margin-top: -10rem !important">
-        <div class="row">
-            <div class="col c-gold p-0">
-                <button class='btn btn-dark btn-outline-danger w-100' onclick="show_or_hideById('iframe-card')">X Zamknij podgląd umiejętności X</button>
-            </div>
-        </div>
-
-        <div class="row w-100" style="height: 35rem !important;">
-            <div class="col c-gold text-start p-0">
-                <iframe src="/dunnorpg/skills/1" class="border border-warning w-100 h-100" id="iframe"></iframe>
-            </div>
-        </div>
+    <div id="iframe-card" class="container position-fixed d-flex flex-column m-auto p-0 d-none"
+         style="inset: 0; height: 100%; max-height: 38rem; max-height: min(38rem, 100dvh); z-index: 5;">
+        <button type="button" class="btn btn-dark btn-outline-danger flex-shrink-0" onclick="show_or_hideById('iframe-card')">X Zamknij podgląd umiejętności X</button>
+        <iframe id="iframe" title="Podgląd umiejętności" class="border border-warning w-100 bg-dark"
+                style="flex: 1; min-height: 0;"></iframe>
     </div>
 
     {% if inventory_return_character_id %}
