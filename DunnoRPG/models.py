@@ -226,6 +226,11 @@ class Skills(models.Model):
         return f"{self.character}: {self.skill} lvl.{self.level}"
 
 class Skills_Decs(models.Model):
+    WEAPON_CATEGORIES = {
+        'melee': 'do walki w zwarciu',
+        'range': 'dystansowa',
+        'gun': 'palna',
+    }
     ACCURACY_DIE = re.compile(r'K([1-9][0-9]*)', re.IGNORECASE | re.ASCII)
     SUBTRACT_DIE = re.compile(r'-([1-9][0-9]*)')
     ACCURACY_HELP = 'Przy trigger_attack wpisz np. K6, aby dodać rzut K6, lub -6, aby go odjąć. Bez trigger_attack wpisz wymagany CEL.'
@@ -292,10 +297,23 @@ class Skills_Decs(models.Model):
     def is_offensive(self):
         return (self.type or '').strip().casefold() == 'ofensywne'
 
+    @staticmethod
+    def weapon_filter_parts(value):
+        types, *options = (value or '').split('|')
+        allowed = [name.strip() for name in types.split(';') if name.strip()]
+        flags = {option.strip().casefold() for option in options if option.strip()}
+        return allowed, flags
+
     def clean(self):
         super().clean()
         errors = {}
         for level in range(1, 5):
+            if getattr(self, f'trigger_attack_lvl{level}'):
+                damage_field = f'dmg_type_lvl{level}'
+                _, flags = self.weapon_filter_parts(getattr(self, damage_field))
+                unknown = flags.difference(self.WEAPON_CATEGORIES, {'onehand'})
+                if unknown:
+                    errors[damage_field] = 'Nieznane filtry broni: ' + ', '.join(sorted(unknown))
             field = f'needed_acc_lvl{level}'
             value = getattr(self, field)
             if value is None or value == '':
@@ -329,16 +347,15 @@ class Skills_Decs(models.Model):
         parameters['damage_penalty_sides'] = 0
         if parameters['trigger_attack']:
             # For weapon attacks dmg_type restricts the weapon, not the resulting damage.
-            types = parameters['dmg_type'] or ''
-            types_prefix, separator, suffix = types.rpartition('|')
-            one_hand = bool(separator) and suffix.strip().casefold() == 'onehand'
-            if one_hand:
-                types = types_prefix
-            allowed = [name.strip() for name in types.split(';') if name.strip()]
+            allowed, flags = self.weapon_filter_parts(parameters['dmg_type'])
+            categories = [key for key in self.WEAPON_CATEGORIES if key in flags]
             parameters['weapon_damage_types'] = {name.casefold() for name in allowed}
-            parameters['one_hand'] = one_hand
+            parameters['weapon_categories'] = {f'weapon_{key}' for key in categories}
+            parameters['one_hand'] = 'onehand' in flags
             parameters['weapon_requirement'] = ' · '.join(filter(None, [
-                'jednoręczna' if one_hand else '', ' lub '.join(allowed),
+                'jednoręczna' if parameters['one_hand'] else '',
+                ' lub '.join(self.WEAPON_CATEGORIES[key] for key in categories),
+                ' lub '.join(allowed),
             ]))
             parameters['dmg_type'] = None
             needed_acc = str(parameters['needed_acc'])

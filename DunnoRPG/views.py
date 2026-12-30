@@ -443,6 +443,9 @@ def is_weapon_item(item):
 def matches_skill_weapon(parameters, weapon):
     if parameters['one_hand'] and weapon.dualHanded:
         return False
+    categories = parameters['weapon_categories']
+    if categories and (weapon.category or '').strip().casefold() not in categories:
+        return False
     allowed = parameters['weapon_damage_types']
     return not allowed or (weapon.dmg_type or '').strip().casefold() in allowed
 

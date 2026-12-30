@@ -44,8 +44,9 @@ class SkillDescAdmin(admin.ModelAdmin):
             )
         elif db_field.name.startswith('dmg_type_lvl'):
             kwargs['help_text'] = (
-                'Przy trigger_attack podaj dozwolone typy obrażeń broni, np. Kłute;Cięte. '
-                'Dodaj |OneHand, aby dopuścić tylko broń jednoręczną. Puste pole dopuszcza każdą broń.'
+                'Przy trigger_attack oddziel typy obrażeń średnikami. Możesz dodać |onehand '
+                '(jednoręczna), |melee (zwarcie), |range (dystansowa) lub |gun (palna), '
+                'np. Kłute;Sieczne|onehand|melee. Puste pole dopuszcza każdą broń.'
             )
         return super().formfield_for_dbfield(db_field, request, **kwargs)
 
