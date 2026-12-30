@@ -30,6 +30,8 @@
     "Nadprędkość": "Twoja mobilność w najbliższej akcji zwiększa się o 100% twojej maks. mobilności.",
     "Dym": "Atak przechodzący przez dym gdy ani atakujący ani cel nie są w dymie ma -K12 do CEL. Atak gdy jednak ze stron lub obydwie są w dymie ma -K6 do CEL.",
     "Krwawienie": "K6 prawdziwych obrażeń na początku następnej tury celu.",
+    "MocneKrwawienie": "K8 prawdziwych obrażeń na początku następnej tury celu.",
+    "ObfiteKrwawienie": "K10 prawdziwych obrażeń na początku następnej tury celu.",
     "Zamroczenie": "Cel traci swoją najbliższą akcję",
     "Zaśnięcie": "Postać nie może nic zrobić do momentu wybudzenia lub otrzymania obrażeń.",
     "Rozłupanie": "+2K20% AP (min. +20%)",
