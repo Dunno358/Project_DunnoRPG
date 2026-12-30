@@ -35,6 +35,20 @@ admin.site.register(models.Skills,SkillsAdmin)
 class SkillDescAdmin(admin.ModelAdmin):
     list_display = ("name", "category", "type")
     list_filter = ("category", "type")
+
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        if db_field.name == 'range' or db_field.name.startswith('range_lvl'):
+            kwargs['help_text'] = (
+                'Przy trigger_attack wartość dodaje się do zasięgu wybranego ataku bronią. '
+                'Bez trigger_attack określa zasięg umiejętności.'
+            )
+        elif db_field.name.startswith('dmg_type_lvl'):
+            kwargs['help_text'] = (
+                'Przy trigger_attack podaj dozwolone typy obrażeń broni, np. Kłute;Cięte. '
+                'Dodaj |OneHand, aby dopuścić tylko broń jednoręczną. Puste pole dopuszcza każdą broń.'
+            )
+        return super().formfield_for_dbfield(db_field, request, **kwargs)
+
     fieldsets = (
         (None, {"fields": ("name", "category", "type", "desc", "restrictions", "cost", "use_cost", "useAmount")}),
         *((f"Poziom {level}", {"fields": (

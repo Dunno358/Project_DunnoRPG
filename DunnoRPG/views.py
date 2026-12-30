@@ -440,6 +440,13 @@ def is_weapon_item(item):
     return category == "weapon" or category.startswith("weapon_")
 
 
+def matches_skill_weapon(parameters, weapon):
+    if parameters['one_hand'] and weapon.dualHanded:
+        return False
+    allowed = parameters['weapon_damage_types']
+    return not allowed or (weapon.dmg_type or '').strip().casefold() in allowed
+
+
 def is_attack_ammo(name, description):
     return (
         bool(description and (description.category == 'ammo' or (description.type or '').lower() == 'amunicja'))
@@ -1363,6 +1370,12 @@ class CharacterDetails(DetailView):
                 equipped_item.needs_reload = weapon_requires_reload(description) and not equipped_item.reloaded
         context['fist'] = FIST
         context['fist_attack_cost'] = attack_action_cost(FIST)
+        for skill in skills:
+            if skill.get('trigger_attack'):
+                skill['allowed_hands'] = [
+                    hand for hand in ('left', 'right')
+                    if matches_skill_weapon(skill, context[f'{hand}Weapon'] or FIST)
+                ]
         context['sideItem'] = models.CharItems.objects.filter(character=serializer.data['name'], hand='Side').first()
         context['chosen_character'] = [serializer.data] 
         context['mods'] = mods
@@ -1553,6 +1566,8 @@ def confirm_attack(request, char_id):
                 if requires_reload and not weapon.reloaded:
                     return JsonResponse({'error': 'Najpierw przeładuj broń.', 'reloaded': False, 'needs_reload': True,
                                          'actionLeft': char.actionLeft}, status=409)
+            if skill and not matches_skill_weapon(skill_parameters, description):
+                return JsonResponse({'error': 'Wybrana broń nie spełnia wymagań umiejętności.'}, status=400)
         cost = (details.use_cost if skill else attack_action_cost(description)) if char.inFight else 0
         if char.actionLeft < cost:
             return JsonResponse({'error': f'Za mało akcji. Atak wymaga {cost:g} akcji. Pozostało {char.actionLeft:g} akcji.',

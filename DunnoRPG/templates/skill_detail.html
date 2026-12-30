@@ -106,7 +106,7 @@ style="width: 98%; z-index: 6; margin-left: 0.22rem !important; margin-top: -8re
 
                 {% if level.range != None %}
                     <div class='txt-shadow col-6 c-gold fst-italic fw-bold rounded text-center p-1' style='font-size: 155%;'>
-                        <p style="--bs-bg-opacity: .7;" class='bg-dark rounded border border-warning'><span class='opacity-100'>Zasięg:<br>{{ level.range }}</span></p>
+                        <p style="--bs-bg-opacity: .7;" class='bg-dark rounded border border-warning'><span class='opacity-100'>{% if level.trigger_attack %}Bonus do zasięgu{% else %}Zasięg{% endif %}:<br>{{ level.range }}</span></p>
                     </div>
                 {% endif %}
 
@@ -127,9 +127,9 @@ style="width: 98%; z-index: 6; margin-left: 0.22rem !important; margin-top: -8re
                         <p style="--bs-bg-opacity: .7;" class='bg-dark rounded border border-warning'><span class='opacity-100'>{% if level.trigger_attack %}Bonus do AP{% else %}AP{% endif %}<br>{{ level.ap }}%</span></p>
                     </div>
                 {% endif %}
-                {% if level.dmg_type %}
+                {% if level.dmg_type or level.weapon_requirement %}
                     <div class='txt-shadow col-6 c-gold fst-italic fw-bold rounded text-center p-1' style='font-size: 155%;'>
-                        <p style="--bs-bg-opacity: .7;" class='bg-dark rounded border border-warning'><span class='opacity-100'>Typ obrażeń<br>{{ level.dmg_type }}</span></p>
+                        <p style="--bs-bg-opacity: .7;" class='bg-dark rounded border border-warning'><span class='opacity-100'>{% if level.trigger_attack %}Wymagana broń<br>{{ level.weapon_requirement }}{% else %}Typ obrażeń<br>{{ level.dmg_type }}{% endif %}</span></p>
                     </div>
                 {% endif %}
             </div>

@@ -1627,7 +1627,13 @@ function getAttackValues(hand){
         if(skillAttack.triggerAttack !== 'true' && skillAttack.neededAcc !== ''){
             values.neededAccuracy = Number(skillAttack.neededAcc)
         }
-        if(skillAttack.range !== ''){ values.range = skillAttack.range }
+        if(skillAttack.range !== ''){
+            if(skillAttack.triggerAttack !== 'true'){
+                values.range = skillAttack.range
+            }else if(Number.isFinite(Number(values.range))){
+                values.range = Number(values.range) + Number(skillAttack.range)
+            }
+        }
     }
     return values
 }
@@ -2534,7 +2540,9 @@ async function useSkill(button){
     }
     const options = []
     if(skill.triggerAttack === 'true'){
+        const allowedHands = skill.allowedHands.split(',')
         for(const [hand, label] of [['left', 'lewa ręka'], ['right', 'prawa ręka']]){
+            if(!allowedHands.includes(hand)){ continue }
             const weapon = getAttackWeapon(hand)
             const category = weapon?.dataset.category.trim().toLowerCase()
             if((!weapon?.dataset.itemId && weapon?.dataset.unarmed !== 'true') || (category !== 'weapon' && !category?.startsWith('weapon_')) || !canUseHandItem(hand)){
@@ -2545,7 +2553,7 @@ async function useSkill(button){
             if(!option.dataset.itemId || !options.some(previous => previous.dataset.itemId === option.dataset.itemId)){ options.push(option) }
         }
         if(!options.length){
-            showMessage('Nie masz w rękach broni, której możesz użyć.', 'error')
+            showMessage('Nie masz w rękach broni, której możesz użyć do tej umiejętności.', 'error')
             return
         }
     }
@@ -2577,6 +2585,7 @@ function gatherAttackInfo(hand, item_id, skill=null){
     document.getElementById('skill-attack-weapon-row').classList.toggle('d-none', !skill || weaponSelect.options.length < 2)
     const info = document.getElementById('skill-attack-info')
     info.textContent = skill ? [
+        skill.weaponRequirement && `Wymagana broń: ${skill.weaponRequirement}`,
         skill.damageType.trim() && `Typ obrażeń: ${skill.damageType.trim()}`,
         skill.effects && `Efekty: ${skill.effects}`,
         skill.intEmpowerment,

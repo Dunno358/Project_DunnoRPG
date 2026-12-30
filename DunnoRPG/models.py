@@ -328,6 +328,19 @@ class Skills_Decs(models.Model):
         parameters['accuracy_bonus_sides'] = 0
         parameters['damage_penalty_sides'] = 0
         if parameters['trigger_attack']:
+            # For weapon attacks dmg_type restricts the weapon, not the resulting damage.
+            types = parameters['dmg_type'] or ''
+            types_prefix, separator, suffix = types.rpartition('|')
+            one_hand = bool(separator) and suffix.strip().casefold() == 'onehand'
+            if one_hand:
+                types = types_prefix
+            allowed = [name.strip() for name in types.split(';') if name.strip()]
+            parameters['weapon_damage_types'] = {name.casefold() for name in allowed}
+            parameters['one_hand'] = one_hand
+            parameters['weapon_requirement'] = ' · '.join(filter(None, [
+                'jednoręczna' if one_hand else '', ' lub '.join(allowed),
+            ]))
+            parameters['dmg_type'] = None
             needed_acc = str(parameters['needed_acc'])
             accuracy_bonus = self.ACCURACY_DIE.fullmatch(needed_acc)
             accuracy_penalty = self.SUBTRACT_DIE.fullmatch(needed_acc)

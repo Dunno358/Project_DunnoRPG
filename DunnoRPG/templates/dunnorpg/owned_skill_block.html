@@ -56,6 +56,7 @@
                     data-accuracy-bonus-sides="{{ skill.accuracy_bonus_sides|unlocalize }}"
                     data-damage-penalty-sides="{{ skill.damage_penalty_sides|unlocalize }}"
                     data-damage-type="{{ skill.dmg_type|default_if_none:'' }}"
+                    data-allowed-hands="{{ skill.allowed_hands|join:',' }}" data-weapon-requirement="{{ skill.weapon_requirement }}"
                     data-int-empowerment="{{ skill.int_empowerment }}" onclick="useSkill(this)">Użyj</button>
         </div>
     </div>
@@ -67,7 +68,7 @@
             <div class="col m-0 p-0 text-center">Koszt: {{ skill.use_cost }}</div>
         {% endif %}
         {% if skill.range != None %}
-            <div class="col m-0 p-0 text-center border-start border-warning">Zasięg: {{ skill.range }}</div>
+            <div class="col m-0 p-0 text-center border-start border-warning">{% if skill.trigger_attack %}Bonus do zasięgu{% else %}Zasięg{% endif %}: {{ skill.range }}</div>
         {% endif %}
         {% if skill.needed_acc != None %}
             <div class="col m-0 p-0 text-center border-start border-warning">{% if skill.trigger_attack %}Bonus do CEL{% else %}Wym. CEL{% endif %}: {{ skill.needed_acc }}</div>
@@ -79,6 +80,9 @@
             <div class="col m-0 p-0 text-center border-start border-warning">AP: {{ skill.ap }}</div>
         {% endif %}
     </div>
+    {% if skill.weapon_requirement %}
+        <div class="text-center text-white-50 mt-1">Wymagana broń: {{ skill.weapon_requirement }}</div>
+    {% endif %}
     {% if skill.int_empowerment and skill.attack_mode != 'damage' %}
         <div class="text-center text-white-50 mt-1">{{ skill.int_empowerment }}</div>
     {% endif %}
