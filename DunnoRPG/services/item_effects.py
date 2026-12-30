@@ -15,6 +15,7 @@ class ItemEffectMessage:
 EMPTY_BOTTLE_ACTIONS = {"addhp_potion", "addwater_bottle"}
 EMPTY_SKIN_ACTIONS = {"addwater_skin"}
 VALID_STAT_MOD_FIELDS = {"INT", "SIŁ", "ZRE", "CHAR", "CEL", "SPO"}
+BLEEDING_EFFECTS = ("Krwawienie", "MocneKrwawienie", "ObfiteKrwawienie")
 
 
 def apply_item_use_effects(char, actions, cost, manage_food_and_water, sync_alcohol_mods=None, add_consumed_container=True):
@@ -32,12 +33,11 @@ def apply_item_use_effects(char, actions, cost, manage_food_and_water, sync_alco
 
         if single_action == "heal-bandage":
             used_amount, removed_bleeding_count = heal_with_bandage(char)
-            bleeding_message = ", usunieto Krwawienie" if removed_bleeding_count else ""
+            bleeding_message = ", zatamowano krwawienie" if removed_bleeding_count else ""
             messages.append(ItemEffectMessage(
                 "success",
-                f"Uleczono {used_amount} PŻ, wykorzystano {cost}/{char.actionLeft-cost} akcji",
+                f"Uleczono {used_amount} PŻ{bleeding_message}, wykorzystano {cost}/{char.actionLeft-cost} akcji",
             ))
-            messages[-1].text = messages[-1].text.replace(", wykorzystano", f"{bleeding_message}, wykorzystano")
             continue
 
         action_name, amount_value = single_action.split("-", 1)
@@ -154,7 +154,9 @@ def add_barrier(char, amount):
 def heal_with_bandage(char):
     heal_amount = 2 if char.inFight else 3
     used_amount = add_hp(char, heal_amount)
-    removed_bleeding_count, _ = models.Effects.objects.filter(character=char.name, name="Krwawienie").delete()
+    removed_bleeding_count, _ = models.Effects.objects.filter(
+        owner=char.owner, character=char.name, name__in=BLEEDING_EFFECTS,
+    ).delete()
     return used_amount, removed_bleeding_count
 
 
