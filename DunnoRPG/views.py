@@ -5003,8 +5003,13 @@ class InfoChapterBook(InfoBook):
     template_name = 'info-chapter-book.html'
     page_template_name = 'dunnorpg/chapter_book_page.html'
     alphabetical_contents = False
-    searchable_contents = False
+    sequential_chapters = False
+    search_label = ''
+    search_placeholder = ''
     superuser_chapters = ()
+
+    def chapter_url(self, heading):
+        return reverse(f'{self.url_name}_chapter', kwargs={'chapter': heading['id']})
 
     @staticmethod
     def chapter_nodes(heading):
@@ -5064,14 +5069,13 @@ class InfoChapterBook(InfoBook):
             headings = [heading for heading in headings if heading['id'] not in self.superuser_chapters]
 
         if contents:
-            context['searchable_contents'] = self.searchable_contents
             entries = []
             for heading in headings:
                 entry = {
-                    'url': reverse(f'{self.url_name}_chapter', kwargs={'chapter': heading['id']}),
+                    'url': self.chapter_url(heading),
                     'title': heading.get_text(),
                 }
-                if self.searchable_contents:
+                if self.search_label:
                     entry['search_text'] = ' '.join(
                         node.get_text(' ', strip=True) for node in self.chapter_nodes(heading) if node.name
                     )
@@ -5087,9 +5091,15 @@ class InfoChapterBook(InfoBook):
                 )
             context['contents_entries'] = entries
         else:
-            heading = next((heading for heading in headings if heading['id'] == chapter), None)
-            if heading is None:
+            index = next((i for i, heading in enumerate(headings) if heading['id'] == chapter), None)
+            if index is None:
                 raise Http404
+            heading = headings[index]
+            if self.sequential_chapters:
+                if index > 0:
+                    context['previous_page_url'] = self.chapter_url(headings[index - 1])
+                if index + 1 < len(headings):
+                    context['next_page_url'] = self.chapter_url(headings[index + 1])
             chapter_content = BeautifulSoup(''.join(map(str, self.chapter_nodes(heading))), 'html.parser')
             self.add_mobile_table_labels(chapter_content)
             context['chapter_title'] = heading.get_text()
@@ -5098,12 +5108,22 @@ class InfoChapterBook(InfoBook):
         return context
 
 
+class InfoLore(InfoChapterBook):
+    book_path = Path(__file__).resolve().parent / 'json_data' / 'lore.md'
+    url_name = 'info_lore'
+    pagination_label = 'Nawigacja księgi świata'
+    sequential_chapters = True
+    search_label = 'Szukaj w historii świata'
+    search_placeholder = 'Np. Archaon, Nordland, Cathay'
+
+
 class InfoMechanics(InfoChapterBook):
     book_path = Path(__file__).resolve().parent / 'json_data' / 'mechanics.md'
     url_name = 'info_mechanics'
     pagination_label = 'Nawigacja księgi mechanik'
     alphabetical_contents = True
-    searchable_contents = True
+    search_label = 'Szukaj w księdze mechanik'
+    search_placeholder = 'Np. atak z zaskoczenia'
 
 
 class InfoApplication(InfoChapterBook):

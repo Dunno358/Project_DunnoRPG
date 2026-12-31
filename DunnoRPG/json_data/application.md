@@ -147,7 +147,7 @@ Sklepy i usługi zależą od wybranego miasta. GM może zmienić je na tym ekran
 
 ## Menu informacji
 
-Ikona **☰** na górnym pasku otwiera **Więcej Informacji**. Pozycja **Informacje** prowadzi do **Fabuły**, **Mechanik i zasad** oraz przewodnika **Aplikacja**.
+Ikona **☰** na górnym pasku otwiera **Więcej Informacji**. Wybierz **Informacje**, żeby otworzyć **Fabułę**, [**Lore**](../../../lore/), **Mechaniki i zasady** lub przewodnik **Aplikacja**. W **Fabule** znajdziesz kronikę przygód drużyny, a w **Lore** poznasz historię świata i jego mieszkańców.
 
 - W [**Klasach**](../klasy/) i [**Rasach**](../rasy/) sprawdzisz informacje przydatne przy tworzeniu postaci.
 - [**Lista Efektów**](../lista-efektow/) pomaga sprawdzić, co robi efekt, który pojawił się w trakcie gry.

@@ -17,18 +17,30 @@
         <h1 class="story-page-heading story-book-title">{{ cover_subtitle }}</h1>
         {% if chapter_html %}
             <div class="mechanics-book-content">{{ chapter_html|safe }}</div>
+            {% if view.sequential_chapters %}
+                <nav class="d-flex justify-content-between gap-2" aria-label="{{ view.pagination_label }}">
+                    {% if previous_page_url %}
+                        <a href="{{ previous_page_url }}" rel="prev" data-book-link>← Poprzedni rozdział</a>
+                    {% endif %}
+                    {% if next_page_url %}
+                        <a href="{{ next_page_url }}" rel="next" class="ms-auto text-end" data-book-link>Następny rozdział →</a>
+                    {% else %}
+                        <a href="{{ contents_url }}" data-book-link>Spis treści</a>
+                    {% endif %}
+                </nav>
+            {% endif %}
         {% else %}
             <nav aria-labelledby="book-contents">
                 <h2 id="book-contents">Spis treści</h2>
-                {% if searchable_contents %}
-                    <label for="book-search">Szukaj w księdze mechanik</label>
+                {% if view.search_label %}
+                    <label for="book-search">{{ view.search_label }}</label>
                     <input id="book-search" type="search" class="form-control mb-3"
-                           placeholder="Np. atak z zaskoczenia" autocomplete="off">
+                           placeholder="{{ view.search_placeholder }}" autocomplete="off">
                     <p role="status" data-book-results></p>
                 {% endif %}
                 <ul>
                     {% for entry in contents_entries %}
-                        <li{% if searchable_contents %} data-search-text="{{ entry.search_text }}"{% endif %}>
+                        <li{% if view.search_label %} data-search-text="{{ entry.search_text }}"{% endif %}>
                             <a href="{{ entry.url }}" data-book-link>{{ entry.title }}</a>
                         </li>
                     {% endfor %}
