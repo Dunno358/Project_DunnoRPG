@@ -1,4 +1,5 @@
 from django import template
+from django.template.defaultfilters import linebreaksbr
 from django.template.loader import render_to_string
 from django.db import DatabaseError
 from django.templatetags.static import static
@@ -728,7 +729,9 @@ def itemSkillWithLinks(text, max_length=None, skill_ids=None):
 
     rendered.append(_text_with_definition_html(raw_text[cursor:]))
     html = "".join(rendered)
-    if max_length is not None and len(html) > int(max_length):
+    if max_length is None:
+        return linebreaksbr(mark_safe(html))
+    if len(html) > int(max_length):
         preview = Truncator(html).chars(int(max_length), truncate="", html=True)
         if preview != html:
             html = preview + "..."
